@@ -1,0 +1,3529 @@
+<!DOCTYPE html>
+<html lang="zh-TW" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- 禁止搜尋引擎收錄與快取此頁面 -->
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="googlebot" content="noindex, nofollow" />
+  <meta name="theme-color" id="metaThemeColor" content="#1e3a5f" />
+  <title>效期計算機</title>
+  <style>
+    /* ==========================================================================
+       1. 設計系統與雙主題變數 (晨曦白 / 深夜墨)
+       ========================================================================== */
+    :root {
+      --bg-base: #f1f5f9;
+      --bg-grid: rgba(15, 23, 42, 0.045);
+      --bg-surface: #ffffff;
+      --bg-surface-subtle: #f8fafc;
+      --bg-surface-hover: #f1f5f9;
+      --bg-voucher: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+
+      --border-subtle: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --border-focus: #1e3a5f;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --accent-navy: #1e3a5f;
+      --accent-blue: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-soft-border: #bfdbfe;
+
+      --emerald-bg: #ecfdf5;
+      --emerald-border: #10b981;
+      --emerald-text: #047857;
+      --emerald-badge-bg: #d1fae5;
+
+      --amber-bg: #fffbeb;
+      --amber-border: #f59e0b;
+      --amber-text: #92400e;
+      --amber-badge-bg: #fef3c7;
+
+      --danger-bg: #fef2f2;
+      --danger-border: #ef4444;
+      --danger-text: #b91c1c;
+      --danger-badge-bg: #fee2e2;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 16px -2px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+      --shadow-lg: 0 14px 36px -6px rgba(15, 23, 42, 0.14);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    [data-theme="dark"] {
+      --bg-base: #0b1120;
+      --bg-grid: rgba(148, 163, 184, 0.055);
+      --bg-surface: #1e293b;
+      --bg-surface-subtle: #151e2e;
+      --bg-surface-hover: #273449;
+      --bg-voucher: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+
+      --border-subtle: #2d3b4e;
+      --border-strong: #475569;
+      --border-focus: #38bdf8;
+
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --accent-navy: #38bdf8;
+      --accent-blue: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --accent-soft-border: rgba(59, 130, 246, 0.38);
+
+      --emerald-bg: rgba(16, 185, 129, 0.14);
+      --emerald-border: #10b981;
+      --emerald-text: #34d399;
+      --emerald-badge-bg: rgba(16, 185, 129, 0.22);
+
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --amber-border: #d97706;
+      --amber-text: #fcd34d;
+      --amber-badge-bg: rgba(245, 158, 11, 0.22);
+
+      --danger-bg: rgba(239, 68, 68, 0.14);
+      --danger-border: #ef4444;
+      --danger-text: #fca5a5;
+      --danger-badge-bg: rgba(239, 68, 68, 0.22);
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 6px 20px -2px rgba(0, 0, 0, 0.38);
+      --shadow-lg: 0 14px 36px -6px rgba(0, 0, 0, 0.55);
+    }
+
+    /* ==========================================================================
+       2. 基礎樣式與建築方格細紋背景
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      overscroll-behavior-y: contain;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button, input, select {
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: var(--bg-base);
+      background-image:
+        linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+      background-size: 28px 28px;
+      color: var(--text-primary);
+      line-height: 1.5;
+      transition: background-color var(--transition), color var(--transition);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    /* 應用程式主容器（未解鎖前完全隱藏） */
+    .app-shell.locked {
+      display: none;
+    }
+
+    /* ==========================================================================
+       2.5 開門通行碼鎖（限內部熟人存取）
+       ========================================================================== */
+    .access-gate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .access-gate.hidden {
+      display: none;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 410px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      padding: 28px 24px;
+      text-align: center;
+    }
+
+    .gate-card.shake {
+      animation: gateShake 0.34s ease;
+    }
+
+    @keyframes gateShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .gate-icon {
+      width: 54px;
+      height: 54px;
+      margin: 0 auto 14px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(30, 58, 95, 0.25);
+    }
+
+    .gate-title {
+      margin: 0 0 6px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .gate-subtitle {
+      margin: 0 0 20px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .gate-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .gate-input {
+      width: 100%;
+      padding: 12px 46px 12px 14px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface-subtle);
+      color: var(--text-primary);
+      font-size: 1rem;
+      font-weight: 700;
+      font-family: inherit;
+      letter-spacing: 0.08em;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .gate-input:focus {
+      border-color: var(--border-focus);
+      background: var(--bg-surface);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .gate-eye-btn {
+      position: absolute;
+      right: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      font-family: inherit;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .gate-eye-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-hover);
+    }
+
+    .gate-error {
+      min-height: 20px;
+      margin: 8px 0 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--danger-text);
+    }
+
+    .gate-foot {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border-subtle);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       3. 頂部商務工具列與五模組導覽列
+       ========================================================================== */
+    .topbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-sm);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding-top: env(safe-area-inset-top);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(30, 58, 95, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-text p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .quick-code-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 3px 4px 3px 10px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .quick-code-wrap:focus-within {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .quick-code-wrap span {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .quick-code-wrap input {
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 0.86rem;
+      font-weight: 700;
+      font-family: inherit;
+      width: 92px;
+      outline: none;
+      padding: 4px 0;
+    }
+
+    .btn-quick-parse {
+      border: none;
+      border-radius: 6px;
+      background: var(--accent-navy);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 700;
+      font-family: inherit;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+
+    [data-theme="dark"] .btn-quick-parse {
+      background: var(--accent-blue);
+    }
+
+    .btn-quick-parse:hover {
+      opacity: 0.88;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 3px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .segmented button.active {
+      background: var(--bg-surface);
+      color: var(--accent-blue);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .theme-btn:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .lock-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .lock-btn:hover {
+      border-color: var(--amber-border);
+      background: var(--amber-bg);
+      color: var(--amber-text);
+    }
+
+    .lock-btn.hidden {
+      display: none;
+    }
+
+    /* 五模組導覽列 */
+    .module-nav-wrap {
+      background: var(--bg-surface-subtle);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .module-nav {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 10px 24px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .module-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .mod-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 0.86rem;
+      font-weight: 700;
+      font-family: inherit;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all var(--transition);
+      flex-shrink: 0;
+    }
+
+    .mod-tab:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background: var(--bg-surface-hover);
+    }
+
+    .mod-tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .mod-num {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--bg-surface-subtle);
+      color: var(--text-muted);
+    }
+
+    .mod-tab.active .mod-num {
+      background: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       4. 主儀表板雙欄佈局與面板
+       ========================================================================== */
+    .dashboard {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 22px 24px calc(36px + env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: minmax(0, 67fr) minmax(0, 33fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 22px;
+    }
+
+    .module-pane {
+      display: none;
+    }
+
+    .module-pane.active {
+      display: block;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-title h2 {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .badge-tag {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent-blue);
+      border: 1px solid var(--accent-soft-border);
+    }
+
+    /* ==========================================================================
+       5. 表單元件與日期輸入群組
+       ========================================================================== */
+    .form-block {
+      margin-bottom: 16px;
+    }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .form-label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .date-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .date-grid.no-today {
+      grid-template-columns: 1.35fr 1fr 1fr;
+    }
+
+    .field-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .field-box input {
+      width: 100%;
+      padding: 10px 32px 10px 12px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 1rem;
+      font-weight: 700;
+      font-family: inherit;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .field-box input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .field-box .unit {
+      position: absolute;
+      right: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface-subtle);
+      color: var(--text-primary);
+      font-size: 0.86rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all var(--transition);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+
+    .select-wrap {
+      position: relative;
+    }
+
+    .select-wrap select {
+      width: 100%;
+      appearance: none;
+      padding: 11px 38px 11px 13px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 0.94rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .select-wrap select:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .select-arrow {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--text-muted);
+    }
+
+    .sub-panel {
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-top: 10px;
+    }
+
+    .sub-panel.hidden {
+      display: none;
+    }
+
+    .sub-panel-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .radio-stack, .check-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .option-row input {
+      margin-top: 3px;
+      accent-color: var(--accent-blue);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .inline-flex-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mini-input {
+      width: 78px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      font-weight: 700;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .mini-input:focus {
+      border-color: var(--border-focus);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px 20px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+      color: #ffffff;
+      font-size: 0.98rem;
+      font-weight: 800;
+      font-family: inherit;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+      transition: transform 0.12s ease, filter var(--transition);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.06);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .error-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .error-banner.show {
+      display: block;
+    }
+
+    /* ==========================================================================
+       6. 結果卡片、狀態徽章與時間軸
+       ========================================================================== */
+    .result-area {
+      display: none;
+      margin-top: 20px;
+    }
+
+    .result-area.show {
+      display: block;
+    }
+
+    .status-hero {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--emerald-border);
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-hero.is-danger {
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    .status-hero-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .status-hero-desc {
+      font-size: 0.86rem;
+      margin-top: 2px;
+      opacity: 0.92;
+    }
+
+    .kpi-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--bg-voucher);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-card.is-ok {
+      border-color: var(--emerald-border);
+      background: var(--emerald-bg);
+    }
+
+    .kpi-card.is-amber {
+      border-color: var(--amber-border);
+      background: var(--amber-bg);
+    }
+
+    .kpi-card.is-danger {
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-size: 1.24rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .kpi-card.is-ok .kpi-value { color: var(--emerald-text); }
+    .kpi-card.is-amber .kpi-value { color: var(--amber-text); }
+    .kpi-card.is-danger .kpi-value { color: var(--danger-text); }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .result-voucher {
+      border-radius: var(--radius-md);
+      background: var(--bg-voucher);
+      border: 1.5px solid var(--accent-soft-border);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .voucher-header {
+      background: var(--accent-soft);
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--accent-soft-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .voucher-rule-tag {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--accent-blue);
+    }
+
+    .pill-badge {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .pill-badge.ok {
+      background: var(--emerald-badge-bg);
+      color: var(--emerald-text);
+      border-color: var(--emerald-border);
+    }
+
+    .pill-badge.warn {
+      background: var(--amber-badge-bg);
+      color: var(--amber-text);
+      border-color: var(--amber-border);
+    }
+
+    .pill-badge.danger {
+      background: var(--danger-badge-bg);
+      color: var(--danger-text);
+      border-color: var(--danger-border);
+    }
+
+    .voucher-body {
+      padding: 18px 16px;
+    }
+
+    .result-primary-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .result-roc {
+      font-size: 1.44rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .result-roc.is-range {
+      font-size: 1.16rem;
+    }
+
+    .result-ad {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    .copy-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .btn-copy {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .btn-copy:hover {
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+      background: var(--accent-soft);
+    }
+
+    .btn-copy.copied {
+      border-color: var(--emerald-border);
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+    }
+
+    .alert-card {
+      margin-bottom: 12px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--amber-border);
+      border-left-width: 4px;
+      background: var(--amber-bg);
+      color: var(--amber-text);
+      font-size: 0.85rem;
+    }
+
+    .alert-card.hidden {
+      display: none;
+    }
+
+    .alert-card.is-ok {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+      color: var(--emerald-text);
+    }
+
+    .alert-card.is-danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .alert-title {
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+
+    .timeline {
+      margin: 12px 0 0;
+      padding: 12px 0 0;
+      border-top: 1px dashed var(--border-strong);
+      list-style: none;
+    }
+
+    .timeline li {
+      position: relative;
+      padding-left: 18px;
+      padding-bottom: 7px;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    .timeline li:last-child {
+      padding-bottom: 0;
+    }
+
+    .timeline li::before {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: 7px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+    }
+
+    .timeline li::after {
+      content: "";
+      position: absolute;
+      left: 5.5px;
+      top: 15px;
+      bottom: 0;
+      width: 1px;
+      background: var(--border-strong);
+    }
+
+    .timeline li:last-child::after {
+      display: none;
+    }
+
+    .timeline strong {
+      color: var(--text-primary);
+    }
+
+    .cards-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .cards-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .cards-grid-2.single-col {
+      grid-template-columns: 1fr;
+    }
+
+    .exec-card {
+      background: var(--bg-voucher);
+      border: 1.5px solid var(--accent-soft-border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .exec-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .exec-card-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--accent-blue);
+    }
+
+    .exec-card-main {
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .exec-card-sub {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    details.exec-details {
+      margin-top: 14px;
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 11px 14px;
+    }
+
+    details.exec-details summary {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--accent-blue);
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    details.exec-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.exec-details summary::before {
+      content: "▸";
+      display: inline-block;
+      transition: transform 0.16s ease;
+    }
+
+    details.exec-details[open] summary::before {
+      transform: rotate(90deg);
+    }
+
+    .details-body {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border-strong);
+    }
+
+    .tier-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin-bottom: 10px;
+    }
+
+    .tier-table th, .tier-table td {
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+
+    .tier-table th {
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .btn-sm.primary {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .view-pills {
+      display: inline-flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .view-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .view-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+
+    .legal-quote {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      background: var(--bg-surface-subtle);
+      border-left: 3px solid var(--accent-blue);
+      padding: 8px 10px;
+      border-radius: 0 6px 6px 0;
+      margin: 6px 0;
+    }
+
+    /* ==========================================================================
+       7. 右側計算紀錄面板（含單筆刪除）
+       ========================================================================== */
+    .history-panel {
+      position: sticky;
+      top: 132px;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 154px);
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-icon-sm {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .btn-icon-sm:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-icon-sm.danger:hover,
+    .btn-icon-sm.confirming {
+      color: var(--danger-text);
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+    }
+
+    .history-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 2px;
+    }
+
+    .history-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .history-item:hover {
+      border-color: var(--accent-blue);
+      background: var(--bg-surface-hover);
+    }
+
+    .history-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .history-top-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .history-mod {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--accent-blue);
+      background: var(--accent-soft);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .history-time {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .btn-del-item {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      line-height: 1;
+      padding: 2px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .btn-del-item:hover {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    .history-result {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .history-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 14px;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--text-primary);
+      color: var(--bg-surface);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       8. 響應式斷點（含手機觸控與防 iOS 輸入縮放優化）
+       ========================================================================== */
+    @media (max-width: 960px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+        padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+      }
+      .history-panel {
+        position: static;
+        max-height: none;
+      }
+      .cards-grid-3, .kpi-grid-3, .cards-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      /* 強制 16px 避免 iOS Safari 點擊輸入框時畫面自動放大 */
+      input[type="number"],
+      input[type="text"],
+      input[type="password"],
+      select {
+        font-size: 16px !important;
+      }
+      .btn-primary,
+      .btn-secondary,
+      .mod-tab {
+        min-height: 44px;
+      }
+      .btn-copy,
+      .btn-sm,
+      .view-pill {
+        min-height: 38px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .topbar-inner, .module-nav {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+      .topbar-inner {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        gap: 10px;
+      }
+      .brand-icon {
+        width: 34px;
+        height: 34px;
+      }
+      .brand-text h1 {
+        font-size: 1.02rem;
+      }
+      .brand-text p {
+        display: none;
+      }
+      .topbar-controls {
+        width: 100%;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .quick-code-wrap {
+        flex: 1 1 100%;
+        justify-content: space-between;
+      }
+      .quick-code-wrap input {
+        width: auto;
+        flex: 1;
+        min-width: 80px;
+      }
+      .date-grid {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+      .btn-today-span {
+        grid-column: span 3;
+        padding: 10px;
+      }
+      .panel {
+        padding: 18px 14px;
+      }
+      .result-roc {
+        font-size: 1.22rem;
+      }
+      .toast {
+        left: 16px;
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ======================================================================
+       開門通行碼鎖（輸入正確通行碼後才顯示計算機）
+       ====================================================================== -->
+  <section id="accessGate" class="access-gate hidden" aria-label="通行碼驗證">
+    <div id="gateCard" class="gate-card">
+      <div class="gate-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <h1 class="gate-title">效期計算機</h1>
+      <p class="gate-subtitle">限授權對象使用，請輸入通行碼開啟系統</p>
+
+      <div class="gate-input-wrap">
+        <input
+          type="password"
+          id="gatePassInput"
+          class="gate-input tabular"
+          placeholder="請輸入通行碼"
+          autocomplete="off"
+        />
+        <button type="button" id="gateEyeBtn" class="gate-eye-btn" aria-label="顯示或隱藏通行碼">顯示</button>
+      </div>
+
+      <button type="button" id="gateUnlockBtn" class="btn-primary">解鎖進入</button>
+      <div id="gateError" class="gate-error" role="alert"></div>
+      <div class="gate-foot">純網頁限閱版・資料僅留存於本機瀏覽器</div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       主應用程式外殼
+       ====================================================================== -->
+  <div id="appShell" class="app-shell">
+    <!-- 頂部商務工具列 -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+              <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>效期計算機</h1>
+            <p>都會辦公・戶政效期與法規計算工具</p>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <!-- 頂部共用快捷碼輸入 -->
+          <div class="quick-code-wrap" title="輸入 6～8 碼數字（如 1150315、970229、20260315）快速帶入目前分頁主日期">
+            <span>快捷碼</span>
+            <input type="text" id="globalQuickCode" class="tabular" placeholder="1150315" maxlength="8" inputmode="numeric" />
+            <button type="button" id="btnGlobalQuick" class="btn-quick-parse">帶入</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="全域年制切換">
+            <button type="button" id="btnEraRoc" class="active">民國年</button>
+            <button type="button" id="btnEraAd">西元年</button>
+          </div>
+
+          <button type="button" class="theme-btn" id="themeToggleBtn" aria-label="切換深淺主題">
+            <span id="themeIcon">☾</span>
+            <span id="themeLabel">深夜墨</span>
+          </button>
+
+          <button type="button" class="lock-btn hidden" id="btnLockNow" aria-label="立即鎖定畫面" title="離開座位時立即重新鎖定">
+            <span>鎖定</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 五大模組分頁導覽 -->
+      <nav class="module-nav-wrap" aria-label="計算模組導覽">
+        <div class="module-nav" id="moduleNav">
+          <button type="button" class="mod-tab active" data-module="fine">
+            <span class="mod-num">01</span><span>罰鍰計算</span>
+          </button>
+          <button type="button" class="mod-tab" data-module="protection">
+            <span class="mod-num">02</span><span>保護令效期</span>
+          </button>
+          <button type="button" class="mod-tab" data-module="adult18">
+            <span class="mod-num">03</span><span>滿18歲成年日</span>
+          </button>
+          <button type="button" class="mod-tab" data-module="conception">
+            <span class="mod-num">04</span><span>受胎期計算</span>
+          </button>
+          <button type="button" class="mod-tab" data-module="tainanBirth">
+            <span class="mod-num">05</span><span>臺南生育獎勵金</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- 主儀表板 -->
+    <main class="dashboard">
+      <!-- 左欄：五大模組工作區 -->
+      <section class="panel" aria-label="計算工作區">
+
+        <!-- ================================================================
+             模組 01：罰鍰計算
+             ================================================================ -->
+        <div class="module-pane active" id="pane-fine">
+          <div class="section-title">
+            <h2>01 戶籍登記逾期罰鍰計算</h2>
+            <span class="badge-tag">戶籍法第48、79條</span>
+          </div>
+
+          <div class="form-block">
+            <div class="label-row">
+              <label class="form-label" for="m1Type">登記類型（法定申報期間）</label>
+            </div>
+            <div class="select-wrap">
+              <select id="m1Type">
+                <option value="general30">一般戶籍登記（法定 30 日內，如結婚、離婚、認領、收養、死亡、監護等）</option>
+                <option value="birth60">出生登記（法定 60 日內）</option>
+                <option value="move3m30d">遷徙登記（法定 3 個月又 30 日內）</option>
+                <option value="custom">自訂法定天數</option>
+              </select>
+              <svg class="select-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </div>
+
+            <div id="m1MoveSub" class="sub-panel hidden">
+              <div class="sub-panel-title">遷徙登記（3 個月又 30 日）計算方式</div>
+              <div class="radio-stack">
+                <label class="option-row">
+                  <input type="radio" name="m1MoveMode" value="civil" checked />
+                  <span>依民法依曆計算（先算自次日起滿 3 個月之末日，再加 30 日）</span>
+                </label>
+                <label class="option-row">
+                  <input type="radio" name="m1MoveMode" value="days120" />
+                  <span>折計 120 日（自次日起算 120 日）</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="m1CustomSub" class="sub-panel hidden">
+              <div class="inline-flex-row">
+                <label class="form-label" for="m1CustomDays">自訂法定天數（自次日起算）：</label>
+                <input type="number" id="m1CustomDays" class="mini-input tabular" value="30" min="1" max="999" inputmode="numeric" />
+                <span>日</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-block">
+            <div class="label-row">
+              <label class="form-label" id="m1EventLabel" for="m1EvY">事件發生日／事實確定日（民國年）</label>
+            </div>
+            <div class="date-grid">
+              <div class="field-box"><input type="number" id="m1EvY" class="tabular year-input" placeholder="115" inputmode="numeric" /><span class="unit">年</span></div>
+              <div class="field-box"><input type="number" id="m1EvM" class="tabular" placeholder="1-12" min="1" max="12" inputmode="numeric" /><span class="unit">月</span></div>
+              <div class="field-box"><input type="number" id="m1EvD" class="tabular" placeholder="1-31" min="1" max="31" inputmode="numeric" /><span class="unit">日</span></div>
+              <button type="button" id="m1EvToday" class="btn-secondary btn-today-span">填入今日</button>
+            </div>
+          </div>
+
+          <div class="form-block">
+            <div class="label-row">
+              <label class="form-label" id="m1ApplyLabel" for="m1ApY">實際申報日（民國年）</label>
+            </div>
+            <div class="date-grid">
+              <div class="field-box"><input type="number" id="m1ApY" class="tabular year-input" placeholder="115" inputmode="numeric" /><span class="unit">年</span></div>
+              <div class="field-box"><input type="number" id="m1ApM" class="tabular" placeholder="1-12" min="1" max="12" inputmode="numeric" /><span class="unit">月</span></div>
+              <div class="field-box"><input type="number" id="m1ApD" class="tabular" placeholder="1-31" min="1" max="31" inputmode="numeric" /><span class="unit">日</span></div>
+              <button type="button" id="m1ApToday" class="btn-secondary btn-today-span">填入今日</button>
+            </div>
+          </div>
+
+          <div class="form-block">
+            <div class="sub-panel" style="margin-top:0;">
+              <div class="check-stack">
+                <label class="option-row">
+                  <input type="checkbox" id="m1WeekendShift" checked />
+                  <span>法定末日遇週六、週日自動順延至次一週一</span>
+                </label>
+                <div class="inline-flex-row">
+                  <label for="m1ExtraHoliday" style="font-size:0.84rem;color:var(--text-secondary);">遇國定假日／連假額外順延天數：</label>
+                  <input type="number" id="m1ExtraHoliday" class="mini-input tabular" value="0" min="0" max="15" inputmode="numeric" />
+                  <span style="font-size:0.78rem;color:var(--text-muted);">日（0～15 日，預設 0）</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" id="m1CalcBtn" class="btn-primary">計算逾期天數與罰鍰</button>
+          <div id="m1Error" class="error-banner" role="alert"></div>
+
+          <div id="m1Result" class="result-area" aria-live="polite">
+            <div id="m1StatusHero" class="status-hero">
+              <div>
+                <div class="status-hero-title tabular" id="m1HeroTitle"></div>
+                <div class="status-hero-desc tabular" id="m1HeroDesc"></div>
+              </div>
+              <span class="pill-badge" id="m1HeroBadge"></span>
+            </div>
+
+            <div class="kpi-grid-3">
+              <div class="kpi-card" id="m1KpiDlCard">
+                <div class="kpi-label">順延後最後免罰日</div>
+                <div class="kpi-value tabular" id="m1KpiDeadline"></div>
+                <div class="kpi-sub tabular" id="m1KpiDeadlineSub"></div>
+              </div>
+              <div class="kpi-card" id="m1KpiOvCard">
+                <div class="kpi-label">逾期天數</div>
+                <div class="kpi-value tabular" id="m1KpiOverdue"></div>
+                <div class="kpi-sub tabular" id="m1KpiOverdueSub"></div>
+              </div>
+              <div class="kpi-card" id="m1KpiFineCard">
+                <div class="kpi-label">裁罰金額</div>
+                <div class="kpi-value tabular" id="m1KpiFine"></div>
+                <div class="kpi-sub" id="m1KpiFineSub"></div>
+              </div>
+            </div>
+
+            <div class="copy-bar">
+              <button type="button" id="m1CopyRoc" class="btn-copy">複製民國摘要</button>
+              <button type="button" id="m1CopyAd" class="btn-copy">複製西元摘要</button>
+            </div>
+
+            <ul id="m1Timeline" class="timeline tabular"></ul>
+          </div>
+
+          <details class="exec-details" id="m1TierDetails">
+            <summary>罰鍰級距表（四區間預設／可自訂，本機自動記憶）</summary>
+            <div class="details-body">
+              <table class="tier-table tabular">
+                <thead>
+                  <tr>
+                    <th>區間</th>
+                    <th>逾期天數範圍</th>
+                    <th>罰鍰金額（NT$）</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>區間一（1 日起）</td><td>至 <input type="number" id="tierMax1" class="mini-input" min="1" /> 日（以下）</td><td><input type="number" id="tierAmt1" class="mini-input" min="0" step="100" /> 元</td></tr>
+                  <tr><td>區間二</td><td>至 <input type="number" id="tierMax2" class="mini-input" min="2" /> 日（以下）</td><td><input type="number" id="tierAmt2" class="mini-input" min="0" step="100" /> 元</td></tr>
+                  <tr><td>區間三</td><td>至 <input type="number" id="tierMax3" class="mini-input" min="3" /> 日（以下）</td><td><input type="number" id="tierAmt3" class="mini-input" min="0" step="100" /> 元</td></tr>
+                  <tr><td>區間四（超過區間三）</td><td>以上</td><td><input type="number" id="tierAmt4" class="mini-input" min="0" step="100" /> 元</td></tr>
+                </tbody>
+              </table>
+              <div class="inline-flex-row" style="justify-content:space-between;">
+                <span style="font-size:0.75rem;color:var(--text-muted);">※ 預設四區間：1～30日 300元、31～180日 500元、181～365日 700元、366日以上 900元。</span>
+                <div class="inline-flex-row">
+                  <button type="button" id="btnResetTiers" class="btn-sm">恢復預設 4 區間</button>
+                  <button type="button" id="btnSaveTiers" class="btn-sm primary">儲存套用</button>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- ================================================================
+             模組 02：保護令效期
+             ================================================================ -->
+        <div class="module-pane" id="pane-protection">
+          <div class="section-title">
+            <h2>02 保護令效期計算（1 年／1 年半／2 年）</h2>
+            <span class="badge-tag">家庭暴力防治法第15條</span>
+          </div>
+
+          <div class="form-block">
+            <div class="label-row">
+              <label class="form-label" id="m2StartLabel" for="m2Y">保護令核發日／生效日（民國年）</label>
+            </div>
+            <div class="date-grid">
+              <div class="field-box"><input type="number" id="m2Y" class="tabular year-input" placeholder="115" inputmode="numeric" /><span class="unit">年</span></div>
+              <div class="field-box"><input type="number" id="m2M" class="tabular" placeholder="1-12" min="1" max="12" inputmode="numeric" /><span class="unit">月</span></div>
+              <div class="field-box"><input type="number" id="m2D" class="tabular" placeholder="1-31" min="1" max="31" inputmode="numeric" /><span class="unit">日</span></div>
+              <button type="button" id="m2Today" class="btn-secondary btn-today-span">填入今日</button>
+            </div>
+          </div>
+
+          <div class="form-block">
+            <div class="sub-panel" style="margin-top:0;">
+              <div class="inline-flex-row">
+                <label class="form-label" for="m2CustomMonths" style="font-size:0.85rem;">自訂月數試算（1～24 個月）：</label>
+                <input type="number" id="m2CustomMonths" class="mini-input tabular" placeholder="如 6" min="1" max="24" inputmode="numeric" />
+                <button type="button" class="btn-sm" id="m2Preset6">6 個月</button>
+                <button type="button" class="btn-sm" id="m2Preset9">9 個月</button>
+                <button type="button" class="btn-sm" id="m2ClearCustom">清除</button>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" id="m2CalcBtn" class="btn-primary">計算保護令效期</button>
+          <div id="m2Error" class="error-banner" role="alert"></div>
+
+          <div id="m2Result" class="result-area" aria-live="polite">
+            <div class="cards-grid-3" id="m2CardsGrid"></div>
+            <div id="m2CustomResultWrap" style="margin-bottom:14px;"></div>
+            <div class="sub-panel">
+              <div class="sub-panel-title">法規依據與始日算入說明</div>
+              <ul id="m2Timeline" class="timeline tabular" style="margin-top:0;padding-top:4px;border-top:none;"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             模組 03：滿 18 歲成年日
+             ================================================================ -->
+        <div class="module-pane" id="pane-adult18">
+          <div class="section-title">
+            <h2>03 滿 18 歲成年之日計算</h2>
+            <span class="badge-tag">民法第12、124條</span>
+          </div>
+
+          <div class="form-block">
+            <div class="label-row">
+              <label class="form-label" id="m3BirthLabel" for="m3Y">輸入出生年月日（民國年）</label>
+            </div>
+            <div class="date-grid">
+              <div class="field-box"><input type="number" id="m3Y" class="tabular year-input" placeholder="97" inputmode="numeric" /><span class="unit">年</span></div>
+              <div class="field-box"><input type="number" id="m3M" class="tabular" placeholder="1-12" min="1" max="12" inputmode="numeric" /><span class="unit">月</span></div>
+              <div class="field-box"><input type="number" id="m3D" class="tabular" placeholder="1-31" min="1" max="31" inputmode="numeric" /><span class="unit">日</span></div>
+              <button type="button" id="m3Today" class="btn-secondary btn-today-span">填入今日</button>
+            </div>
+          </div>
+
+          <button type="button" id="m3CalcBtn" class="btn-primary">計算滿 18 歲成年日</button>
+          <div id="m3Error" class="error-banner" role="alert"></div>
+
+          <div id="m3Result" class="result-area" aria-live="polite">
+            <div class="result-voucher">
+              <div class="voucher-header">
+                <span class="voucher-rule-tag">滿 18 歲成年之日｜民法第 124 條</span>
+                <span class="pill-badge" id="m3StatusBadge"></span>
+              </div>
+              <div class="voucher-body">
+                <div class="result-primary-row">
+                  <div class="result-roc tabular" id="m3RocMain"></div>
+                  <span class="pill-badge" id="m3Weekday"></span>
+                </div>
+                <div class="result-ad tabular" id="m3AdSub"></div>
+                <div class="copy-bar">
+                  <button type="button" id="m3CopyRoc" class="btn-copy">複製民國日期</button>
+                  <button type="button" id="m3CopyAd" class="btn-copy">複製西元日期</button>
+                </div>
+                <div id="m3TransitionAlert" class="alert-card hidden"></div>
+                <ul id="m3Timeline" class="timeline tabular"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             模組 04：受胎期計算
+             ================================================================ -->
+        <div class="module-pane" id="pane-conception">
+          <div class="section-title">
+            <h2>04 受胎期間與婚生推定比對</h2>
+            <span class="badge-tag">民法第1062、1063條</span>
+          </div>
+
+          <div class="form-block">
+            <div class="label-row">
+              <label class="form-label" id="m4BirthLabel" for="m4Y">輸入子女出生年月日（民國年）</label>
+            </div>
+            <div class="date-grid">
+              <div class="field-box"><input type="number" id="m4Y" class="tabular year-input" placeholder="115" inputmode="numeric" /><span class="unit">年</span></div>
+              <div class="field-box"><input type="number" id="m4M" class="tabular" placeholder="1-12" min="1" max="12" inputmode="numeric" /><span class="unit">月</span></div>
+              <div class="field-box"><input type="number" id="m4D" class="tabular" placeholder="1-31" min="1" max="31" inputmode="numeric" /><span class="unit">日</span></div>
+              <button type="button" id="m4Today" class="btn-secondary btn-today-span">填入今日</button>
+            </div>
+          </div>
+
+          <div class="form-block">
+            <div class="sub-panel" style="margin-top:0;">
+              <div class="sub-panel-title">受胎期間起算標準</div>
+              <div class="radio-stack">
+                <label class="option-row">
+                  <input type="radio" name="m4Mode" value="includeBirth" checked />
+                  <span>實務標準：出生日算入為第 1 日（最高法院 94 年第 7 次民庭決議，減 301 日至減 180 日，共 122 日）</span>
+                </label>
+                <label class="option-row">
+                  <input type="radio" name="m4Mode" value="excludeBirth" />
+                  <span>對照模式：出生日不算入（減 302 日至減 181 日，共 122 日）</span>
+                </label>
+              </div>
+            </div>
+
+            <details class="exec-details" id="m4MarriageDetails">
+              <summary>民法第 1063 條婚生推定比對（婚姻存續期間重疊檢核）</summary>
+              <div class="details-body">
+                <div class="form-block">
+                  <div class="label-row"><label class="form-label" id="m4MarStartLabel" style="font-size:0.84rem;">結婚登記日（民國年）</label></div>
+                  <div class="date-grid no-today">
+                    <div class="field-box"><input type="number" id="m4MsY" class="tabular year-input" placeholder="112" inputmode="numeric" /><span class="unit">年</span></div>
+                    <div class="field-box"><input type="number" id="m4MsM" class="tabular" placeholder="1-12" min="1" max="12" inputmode="numeric" /><span class="unit">月</span></div>
+                    <div class="field-box"><input type="number" id="m4MsD" class="tabular" placeholder="1-31" min="1" max="31" inputmode="numeric" /><span class="unit">日</span></div>
+                  </div>
+                </div>
+                <div class="form-block" style="margin-bottom:10px;">
+                  <div class="label-row"><label class="form-label" style="font-size:0.84rem;">離婚／婚姻消滅日（留空表示存續中）</label></div>
+                  <div class="date-grid no-today">
+                    <div class="field-box"><input type="number" id="m4MeY" class="tabular year-input" placeholder="留空" inputmode="numeric" /><span class="unit">年</span></div>
+                    <div class="field-box"><input type="number" id="m4MeM" class="tabular" placeholder="留空" min="1" max="12" inputmode="numeric" /><span class="unit">月</span></div>
+                    <div class="field-box"><input type="number" id="m4MeD" class="tabular" placeholder="留空" min="1" max="31" inputmode="numeric" /><span class="unit">日</span></div>
+                  </div>
+                </div>
+                <div class="inline-flex-row" style="justify-content:space-between;">
+                  <span style="font-size:0.75rem;color:var(--text-muted);">※ 婚姻日期依頂部年制切換自動同步。</span>
+                  <button type="button" id="m4ClearMarriage" class="btn-sm">清除婚姻日期</button>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <button type="button" id="m4CalcBtn" class="btn-primary">計算受胎期間</button>
+          <div id="m4Error" class="error-banner" role="alert"></div>
+
+          <div id="m4Result" class="result-area" aria-live="polite">
+            <div class="result-voucher">
+              <div class="voucher-header">
+                <span class="voucher-rule-tag" id="m4RuleTag"></span>
+                <span class="pill-badge">共計 122 日</span>
+              </div>
+              <div class="voucher-body">
+                <div class="result-primary-row">
+                  <div class="result-roc is-range tabular" id="m4RocMain"></div>
+                </div>
+                <div class="result-ad tabular" id="m4AdSub"></div>
+                <div class="copy-bar">
+                  <button type="button" id="m4CopyRoc" class="btn-copy">複製民國區間</button>
+                  <button type="button" id="m4CopyAd" class="btn-copy">複製西元區間</button>
+                </div>
+                <div id="m4OverlapCard" class="alert-card hidden"></div>
+                <ul id="m4Timeline" class="timeline tabular"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             模組 05：臺南生育獎勵金
+             ================================================================ -->
+        <div class="module-pane" id="pane-tainanBirth">
+          <div class="section-title">
+            <h2>05 臺南市政府生育獎勵金計算</h2>
+            <span class="badge-tag">作業要點第3點第2項、第5點</span>
+          </div>
+
+          <div class="form-block">
+            <div class="label-row">
+              <label class="form-label" id="m5BirthLabel" for="m5Y">輸入新生兒出生年月日（民國年）</label>
+            </div>
+            <div class="date-grid">
+              <div class="field-box"><input type="number" id="m5Y" class="tabular year-input" placeholder="115" inputmode="numeric" /><span class="unit">年</span></div>
+              <div class="field-box"><input type="number" id="m5M" class="tabular" placeholder="1-12" min="1" max="12" inputmode="numeric" /><span class="unit">月</span></div>
+              <div class="field-box"><input type="number" id="m5D" class="tabular" placeholder="1-31" min="1" max="31" inputmode="numeric" /><span class="unit">日</span></div>
+              <button type="button" id="m5Today" class="btn-secondary btn-today-span">填入今日</button>
+            </div>
+          </div>
+
+          <div class="view-pills" id="m5ViewPills" role="group" aria-label="顯示項目切換">
+            <button type="button" class="view-pill active" data-view="both">全部顯示（並列）</button>
+            <button type="button" class="view-pill" data-view="residency">父母設籍日</button>
+            <button type="button" class="view-pill" data-view="deadline">申請期限</button>
+          </div>
+
+          <button type="button" id="m5CalcBtn" class="btn-primary">計算設籍日與申請期限</button>
+          <div id="m5Error" class="error-banner" role="alert"></div>
+
+          <div id="m5Result" class="result-area" aria-live="polite">
+            <div class="cards-grid-2" id="m5CardsGrid">
+              <!-- 父母最晚設籍日 -->
+              <div class="exec-card" id="m5CardResidency">
+                <div>
+                  <div class="exec-card-head">
+                    <span class="exec-card-title">父母最晚設籍日</span>
+                    <span class="pill-badge">連續滿 6 個月</span>
+                  </div>
+                  <div style="font-size:0.8rem;color:var(--text-muted);margin-top:6px;">父或母最後遷入本市之最晚日期：</div>
+                  <div class="exec-card-main tabular" id="m5ResRoc" style="margin-top:4px;"></div>
+                  <div class="exec-card-sub tabular" id="m5ResAd" style="margin-top:3px;"></div>
+                  <div class="copy-bar" style="margin-top:10px;margin-bottom:8px;">
+                    <button type="button" id="m5CopyResRoc" class="btn-copy">複製民國日期</button>
+                    <button type="button" id="m5CopyResAd" class="btn-copy">複製西元日期</button>
+                  </div>
+                  <div class="legal-quote">
+                    <strong>依據：</strong>《臺南市政府生育獎勵金發放作業要點》第 3 點第 1 項第 2 款及第 2 項：「新生兒之父或母一方設籍本市連續六個月以上，且申請時仍設籍本市。前項第二款設籍期間之計算，以父或母戶籍最後遷入本市起算至新生兒出生日止。」
+                  </div>
+                  <ul id="m5ResTimeline" class="timeline tabular"></ul>
+                </div>
+
+                <details class="exec-details" id="m5CheckDetails" style="margin-top:10px;">
+                  <summary>選填：輸入父或母實際最後遷入日即時比對</summary>
+                  <div class="details-body">
+                    <div class="label-row"><label class="form-label" id="m5MoveLabel" style="font-size:0.82rem;">父或母實際最後遷入日（民國年）</label></div>
+                    <div class="date-grid no-today" style="margin-bottom:10px;">
+                      <div class="field-box"><input type="number" id="m5MvY" class="tabular year-input" placeholder="114" inputmode="numeric" /><span class="unit">年</span></div>
+                      <div class="field-box"><input type="number" id="m5MvM" class="tabular" placeholder="1-12" min="1" max="12" inputmode="numeric" /><span class="unit">月</span></div>
+                      <div class="field-box"><input type="number" id="m5MvD" class="tabular" placeholder="1-31" min="1" max="31" inputmode="numeric" /><span class="unit">日</span></div>
+                    </div>
+                    <div class="inline-flex-row" style="margin-bottom:10px;">
+                      <button type="button" id="m5CheckMoveBtn" class="btn-sm primary">比對設籍資格</button>
+                      <button type="button" id="m5ClearMoveBtn" class="btn-sm">清除</button>
+                    </div>
+                    <div id="m5MoveResult" class="alert-card hidden" style="margin-bottom:0;"></div>
+                  </div>
+                </details>
+              </div>
+
+              <!-- 申請期限 -->
+              <div class="exec-card" id="m5CardDeadline">
+                <div>
+                  <div class="exec-card-head">
+                    <span class="exec-card-title">生育獎勵金申請期限</span>
+                    <span class="pill-badge" id="m5DlStatusBadge"></span>
+                  </div>
+                  <div style="font-size:0.8rem;color:var(--text-muted);margin-top:6px;">申請截止日（出生次日起 180 日內）：</div>
+                  <div class="exec-card-main tabular" id="m5DlRoc" style="margin-top:4px;"></div>
+                  <div class="exec-card-sub tabular" id="m5DlAd" style="margin-top:3px;"></div>
+                  <div class="copy-bar" style="margin-top:10px;margin-bottom:8px;">
+                    <button type="button" id="m5CopyDlRoc" class="btn-copy">複製民國日期</button>
+                    <button type="button" id="m5CopyDlAd" class="btn-copy">複製西元日期</button>
+                  </div>
+                  <div id="m5DlWeekendAlert" class="alert-card hidden"></div>
+                  <div class="legal-quote">
+                    <strong>依據：</strong>《臺南市政府生育獎勵金發放作業要點》第 5 點：「申請人應於新生兒出生後一百八十日內，持國民身分證及印章向本市任一戶政事務所提出申請，逾期視為放棄權利。」
+                  </div>
+                  <ul id="m5DlTimeline" class="timeline tabular"></ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- 右欄：最近 30 筆計算紀錄與 CSV 匯出 -->
+      <aside class="panel history-panel" aria-label="近期計算紀錄與報表匯出">
+        <div class="section-title">
+          <h2>計算紀錄（最近 30 筆）</h2>
+          <div class="history-actions">
+            <button type="button" id="btnExportCsv" class="btn-icon-sm">匯出 CSV</button>
+            <button type="button" id="btnClearHistory" class="btn-icon-sm danger">清空</button>
+          </div>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ========================================================================
+         ★ 管理者設定區（上傳至 GitHub Pages 前，請修改下方的通行碼）
+         ======================================================================== */
+      const ACCESS_CONFIG = {
+        enabled: true,         // true = 開啟通行碼鎖；若想關閉鎖定請改為 false
+        passcode: 'moiris123',      // ★ 請改成您與朋友約定的專屬通行碼（區分大小寫）
+        rememberHours: 24      // 驗證通過後同裝置免重複輸入的時數（設為 0 則每次開啟皆需輸入）
+      };
+
+      /* ========================================================================
+         1. 常數、儲存鍵名（_v5）與全域狀態
+         ======================================================================== */
+      const KEY_THEME = 'urban_office_calc_v5_theme';
+      const KEY_HISTORY = 'urban_office_calc_v5_history';
+      const KEY_TIERS = 'urban_office_calc_v5_tiers';
+      const KEY_AUTH = 'urban_office_calc_v5_auth';
+      const MAX_HISTORY = 30;
+      const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+      const DEFAULT_TIERS = {
+        max1: 30, amt1: 300,
+        max2: 180, amt2: 500,
+        max3: 365, amt3: 700,
+        amt4: 900
+      };
+
+      const MODULE_NAMES = {
+        fine: '罰鍰',
+        protection: '保護令',
+        adult18: '18歲',
+        conception: '受胎期',
+        tainanBirth: '生育獎勵'
+      };
+
+      let currentEra = 'roc'; // 'roc' | 'ad'
+      let activeModule = 'fine';
+      let fineTiers = Object.assign({}, DEFAULT_TIERS);
+      let historyRecords = [];
+      let toastTimer = null;
+      let clearConfirmTimer = null;
+      let isConfirmingClear = false;
+      let m5ViewMode = 'both';
+
+      const lastCopy = {
+        m1Roc: '', m1Ad: '',
+        m3Roc: '', m3Ad: '',
+        m4Roc: '', m4Ad: '',
+        m5ResRoc: '', m5ResAd: '',
+        m5DlRoc: '', m5DlAd: ''
+      };
+
+      /* ========================================================================
+         1.5 自動清除任何殘留的舊版離線快取（確保本版為純連網網頁版）
+         ======================================================================== */
+      function cleanupLegacyServiceWorkers() {
+        try {
+          if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (reg) { reg.unregister(); });
+            }).catch(function () {});
+          }
+          if ('caches' in window && typeof caches.keys === 'function') {
+            caches.keys().then(function (keys) {
+              keys.forEach(function (k) { caches.delete(k); });
+            }).catch(function () {});
+          }
+        } catch (e) {
+          // 忽略瀏覽器安全環境限制
+        }
+      }
+
+      /* ========================================================================
+         1.6 開門通行碼鎖邏輯
+         ======================================================================== */
+      function isAuthValid() {
+        if (!ACCESS_CONFIG.enabled) return true;
+        try {
+          const raw = safeGet(KEY_AUTH);
+          if (!raw) return false;
+          const parsed = JSON.parse(raw);
+          if (!parsed || parsed.code !== ACCESS_CONFIG.passcode) return false;
+          if (ACCESS_CONFIG.rememberHours <= 0) return false;
+          return Date.now() < parsed.expiresAt;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function saveAuthSession() {
+        if (ACCESS_CONFIG.rememberHours <= 0) return;
+        const expiresAt = Date.now() + ACCESS_CONFIG.rememberHours * 3600 * 1000;
+        safeSet(KEY_AUTH, JSON.stringify({ code: ACCESS_CONFIG.passcode, expiresAt: expiresAt }));
+      }
+
+      function clearAuthSession() {
+        try { window.localStorage.removeItem(KEY_AUTH); } catch (e) {}
+      }
+
+      function setAppLocked(locked) {
+        const gate = $('accessGate');
+        const shell = $('appShell');
+        const lockBtn = $('btnLockNow');
+
+        if (locked) {
+          shell.classList.add('locked');
+          gate.classList.remove('hidden');
+          if ($('gatePassInput')) {
+            $('gatePassInput').value = '';
+            setTimeout(function () { $('gatePassInput').focus(); }, 60);
+          }
+          if ($('gateError')) $('gateError').textContent = '';
+        } else {
+          gate.classList.add('hidden');
+          shell.classList.remove('locked');
+          if (lockBtn) lockBtn.classList.toggle('hidden', !ACCESS_CONFIG.enabled);
+        }
+      }
+
+      function attemptUnlock() {
+        const input = $('gatePassInput');
+        const errEl = $('gateError');
+        const card = $('gateCard');
+        const val = input ? input.value.trim() : '';
+
+        if (!val) {
+          if (errEl) errEl.textContent = '請輸入通行碼。';
+          return;
+        }
+        if (val === String(ACCESS_CONFIG.passcode)) {
+          saveAuthSession();
+          setAppLocked(false);
+          showToast('驗證成功，歡迎使用效期計算機');
+        } else {
+          if (errEl) errEl.textContent = '通行碼不正確，請重新確認。';
+          if (card) {
+            card.classList.remove('shake');
+            void card.offsetWidth;
+            card.classList.add('shake');
+          }
+          if (input) {
+            input.select();
+            input.focus();
+          }
+        }
+      }
+
+      function initAccessGate() {
+        if (!ACCESS_CONFIG.enabled) {
+          setAppLocked(false);
+          return;
+        }
+        setAppLocked(!isAuthValid());
+
+        $('gateUnlockBtn').addEventListener('click', attemptUnlock);
+        $('gatePassInput').addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            attemptUnlock();
+          }
+        });
+        $('gateEyeBtn').addEventListener('click', function () {
+          const inp = $('gatePassInput');
+          const showing = inp.type === 'text';
+          inp.type = showing ? 'password' : 'text';
+          $('gateEyeBtn').textContent = showing ? '顯示' : '隱藏';
+        });
+        $('btnLockNow').addEventListener('click', function () {
+          clearAuthSession();
+          setAppLocked(true);
+          showToast('畫面已重新鎖定');
+        });
+      }
+
+      /* ========================================================================
+         2. 純 UTC 整數日序號引擎（杜絕時區／小時差／進位誤判）
+         ======================================================================== */
+      function toSerial(y, m, d) {
+        return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+      }
+
+      function fromSerial(serial) {
+        const dt = new Date(serial * 86400000);
+        return {
+          y: dt.getUTCFullYear(),
+          m: dt.getUTCMonth() + 1,
+          d: dt.getUTCDate(),
+          dow: dt.getUTCDay(),
+          serial: serial
+        };
+      }
+
+      function makeDate(y, m, d) {
+        return fromSerial(toSerial(y, m, d));
+      }
+
+      function addDays(dateObj, n) {
+        return fromSerial(dateObj.serial + n);
+      }
+
+      function diffDays(a, b) {
+        return a.serial - b.serial;
+      }
+
+      function daysInMonthUTC(y, m) {
+        return new Date(Date.UTC(y, m, 0)).getUTCDate();
+      }
+
+      function todayDate() {
+        const now = new Date();
+        return makeDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      }
+
+      function pad(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function formatROC(d, slash) {
+        const rocY = d.y - 1911;
+        const yStr = rocY > 0 ? String(rocY) : '前' + String(1 - rocY);
+        return slash
+          ? (yStr + '/' + pad(d.m) + '/' + pad(d.d))
+          : ('民國 ' + yStr + ' 年 ' + pad(d.m) + ' 月 ' + pad(d.d) + ' 日');
+      }
+
+      function formatAD(d, dash) {
+        return dash
+          ? (d.y + '-' + pad(d.m) + '-' + pad(d.d))
+          : (d.y + ' 年 ' + pad(d.m) + ' 月 ' + pad(d.d) + ' 日');
+      }
+
+      function validateDate(rawY, rawM, rawD, era) {
+        const y = parseInt(rawY, 10);
+        const m = parseInt(rawM, 10);
+        const d = parseInt(rawD, 10);
+        if (isNaN(y) || isNaN(m) || isNaN(d)) {
+          return { error: '請完整輸入年、月、日數字。' };
+        }
+        const adYear = era === 'roc' ? (y + 1911) : y;
+        if (adYear < 1900 || adYear > 2200) {
+          return {
+            error: era === 'roc'
+              ? '民國年份超出合理範圍（例：97、115；若要輸入西元年請切換頂部年制）。'
+              : '西元年份超出合理範圍（1900～2200）。'
+          };
+        }
+        if (m < 1 || m > 12 || d < 1 || d > 31) {
+          return { error: '月份須為 1～12，日期須為 1～31。' };
+        }
+        const maxD = daysInMonthUTC(adYear, m);
+        if (d > maxD) {
+          return { error: '輸入的日期不存在（該月最多只有 ' + maxD + ' 日）。' };
+        }
+        return { date: makeDate(adYear, m, d) };
+      }
+
+      /**
+       * 民法第 121 條：始日算入（自 startObj 當日起算滿 months 個月）
+       */
+      function calcCivilMonthsInclusive(startObj, months) {
+        const sy = startObj.y;
+        const sm = startObj.m;
+        const sd = startObj.d;
+        let endObj;
+        let note = '';
+
+        if (sd === 1) {
+          const total = (sy * 12 + (sm - 1)) + (months - 1);
+          const ty = Math.floor(total / 12);
+          const tm = (total % 12) + 1;
+          endObj = makeDate(ty, tm, daysInMonthUTC(ty, tm));
+          note = '起算日為每月 1 日，依民法第 121 條算足完整月數至末月最末日。';
+        } else {
+          const total = (sy * 12 + (sm - 1)) + months;
+          const ty = Math.floor(total / 12);
+          const tm = (total % 12) + 1;
+          const lastDay = daysInMonthUTC(ty, tm);
+          if (sd <= lastDay) {
+            endObj = makeDate(ty, tm, sd - 1);
+            note = '目標月相當日為 ' + ty + '/' + pad(tm) + '/' + pad(sd) + '，依民法第 121 條第 2 項取其前一日為末日。';
+          } else {
+            endObj = makeDate(ty, tm, lastDay);
+            note = '目標月（' + ty + '/' + pad(tm) + '）無 ' + sd + ' 日，依民法第 121 條第 2 項但書以該月末日為屆滿日。';
+          }
+        }
+        return { startDate: startObj, endDate: endObj, note: note };
+      }
+
+      /**
+       * 民法第 120 條第 2 項：始日不算入（自次日起算滿 months 個月）
+       */
+      function calcCivilMonthsFromNextDay(baseObj, months) {
+        return calcCivilMonthsInclusive(addDays(baseObj, 1), months);
+      }
+
+      /* ========================================================================
+         3. DOM、儲存、複製與共用輔助工具
+         ======================================================================== */
+      function $(id) { return document.getElementById(id); }
+
+      function safeGet(key) {
+        try { return window.localStorage.getItem(key); } catch (e) { return null; }
+      }
+
+      function safeSet(key, val) {
+        try { window.localStorage.setItem(key, val); } catch (e) {}
+      }
+
+      function showToast(msg) {
+        const el = $('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function copyText(text, btn) {
+        if (!text) return;
+        function done() {
+          if (btn) {
+            const orig = btn.textContent;
+            btn.classList.add('copied');
+            btn.textContent = '已複製 ✓';
+            setTimeout(function () {
+              btn.classList.remove('copied');
+              btn.textContent = orig;
+            }, 1300);
+          }
+          showToast('已複製到剪貼簿');
+        }
+        function fallback() {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            done();
+          } catch (e) {
+            showToast('複製失敗，請手動選取文字');
+          }
+        }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else {
+          fallback();
+        }
+      }
+
+      function fillDateFields(yId, mId, dId, dObj) {
+        if ($(yId)) $(yId).value = currentEra === 'roc' ? (dObj.y - 1911) : dObj.y;
+        if ($(mId)) $(mId).value = dObj.m;
+        if ($(dId)) $(dId).value = dObj.d;
+      }
+
+      function showModuleError(errId, msg) {
+        const el = $(errId);
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+      }
+
+      function hideModuleError(errId) {
+        const el = $(errId);
+        if (el) el.classList.remove('show');
+      }
+
+      /* ========================================================================
+         4. 主題、年制、分頁與頂部快捷碼
+         ======================================================================== */
+      function applyTheme(theme) {
+        const t = theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+        if ($('themeIcon')) $('themeIcon').textContent = t === 'dark' ? '☀' : '☾';
+        if ($('themeLabel')) $('themeLabel').textContent = t === 'dark' ? '晨曦白' : '深夜墨';
+        const metaTheme = $('metaThemeColor');
+        if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#0b1120' : '#1e3a5f');
+        safeSet(KEY_THEME, t);
+      }
+
+      function setEra(targetEra) {
+        if (currentEra === targetEra) return;
+        const prev = currentEra;
+        document.querySelectorAll('input.year-input').forEach(function (inp) {
+          if (!inp.value) return;
+          const v = parseInt(inp.value, 10);
+          if (isNaN(v)) return;
+          if (prev === 'roc' && targetEra === 'ad') {
+            inp.value = v + 1911;
+          } else if (prev === 'ad' && targetEra === 'roc' && v > 1911) {
+            inp.value = v - 1911;
+          }
+        });
+        currentEra = targetEra;
+        $('btnEraRoc').classList.toggle('active', targetEra === 'roc');
+        $('btnEraAd').classList.toggle('active', targetEra === 'ad');
+        updateEraLabels();
+        recalcActiveModule();
+      }
+
+      function updateEraLabels() {
+        const e = currentEra === 'roc' ? '民國年' : '西元年';
+        $('m1EventLabel').textContent = '事件發生日／事實確定日（' + e + '）';
+        $('m1ApplyLabel').textContent = '實際申報日（' + e + '）';
+        $('m2StartLabel').textContent = '保護令核發日／生效日（' + e + '）';
+        $('m3BirthLabel').textContent = '輸入出生年月日（' + e + '）';
+        $('m4BirthLabel').textContent = '輸入子女出生年月日（' + e + '）';
+        $('m4MarStartLabel').textContent = '結婚登記日（' + e + '）';
+        $('m5BirthLabel').textContent = '輸入新生兒出生年月日（' + e + '）';
+        $('m5MoveLabel').textContent = '父或母實際最後遷入日（' + e + '）';
+        $('globalQuickCode').placeholder = currentEra === 'roc' ? '1150315' : '20260315';
+      }
+
+      function switchModule(modKey) {
+        activeModule = modKey;
+        document.querySelectorAll('.mod-tab').forEach(function (btn) {
+          const isAct = btn.getAttribute('data-module') === modKey;
+          btn.classList.toggle('active', isAct);
+          if (isAct && typeof btn.scrollIntoView === 'function') {
+            btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          }
+        });
+        document.querySelectorAll('.module-pane').forEach(function (pane) {
+          pane.classList.toggle('active', pane.id === 'pane-' + modKey);
+        });
+      }
+
+      function recalcActiveModule() {
+        if (activeModule === 'fine' && $('m1Result').classList.contains('show')) calcFine(false);
+        else if (activeModule === 'protection' && $('m2Result').classList.contains('show')) calcProtection(false);
+        else if (activeModule === 'adult18' && $('m3Result').classList.contains('show')) calcAdult18(false);
+        else if (activeModule === 'conception' && $('m4Result').classList.contains('show')) calcConception(false);
+        else if (activeModule === 'tainanBirth' && $('m5Result').classList.contains('show')) calcTainanBirth(false);
+      }
+
+      function applyGlobalQuickCode() {
+        const qEl = $('globalQuickCode');
+        const code = qEl.value.replace(/\D/g, '');
+        qEl.value = code;
+        if (code.length < 6 || code.length > 8) {
+          showToast('快捷碼請輸入 6～7 碼民國日期（如 1150315）或 8 碼西元日期（如 20260315）');
+          return;
+        }
+        let y, m, d;
+        if (code.length === 8) {
+          y = parseInt(code.slice(0, 4), 10);
+          m = parseInt(code.slice(4, 6), 10);
+          d = parseInt(code.slice(6, 8), 10);
+          if (currentEra === 'roc' && y > 1911) y -= 1911;
+        } else if (code.length === 7) {
+          y = parseInt(code.slice(0, 3), 10);
+          m = parseInt(code.slice(3, 5), 10);
+          d = parseInt(code.slice(5, 7), 10);
+          if (currentEra === 'ad') y += 1911;
+        } else {
+          y = parseInt(code.slice(0, 2), 10);
+          m = parseInt(code.slice(2, 4), 10);
+          d = parseInt(code.slice(4, 6), 10);
+          if (currentEra === 'ad') y += 1911;
+        }
+
+        const map = {
+          fine: ['m1EvY', 'm1EvM', 'm1EvD', calcFine],
+          protection: ['m2Y', 'm2M', 'm2D', calcProtection],
+          adult18: ['m3Y', 'm3M', 'm3D', calcAdult18],
+          conception: ['m4Y', 'm4M', 'm4D', calcConception],
+          tainanBirth: ['m5Y', 'm5M', 'm5D', calcTainanBirth]
+        };
+        const target = map[activeModule];
+        if (!target) return;
+        $(target[0]).value = y;
+        $(target[1]).value = m;
+        $(target[2]).value = d;
+        target[3](true);
+        showToast('已帶入目前分頁主日期並計算');
+      }
+
+      /* ========================================================================
+         5. 模組 01：罰鍰計算（嚴格 UTC 日序號＋四區間罰鍰）
+         ======================================================================== */
+      function loadFineTiers() {
+        try {
+          const raw = safeGet(KEY_TIERS);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && p.max1 > 0 && p.max2 > p.max1 && p.max3 > p.max2) {
+              fineTiers = Object.assign({}, DEFAULT_TIERS, p);
+            }
+          }
+        } catch (e) {
+          fineTiers = Object.assign({}, DEFAULT_TIERS);
+        }
+        syncTierInputs();
+      }
+
+      function syncTierInputs() {
+        $('tierMax1').value = fineTiers.max1; $('tierAmt1').value = fineTiers.amt1;
+        $('tierMax2').value = fineTiers.max2; $('tierAmt2').value = fineTiers.amt2;
+        $('tierMax3').value = fineTiers.max3; $('tierAmt3').value = fineTiers.amt3;
+        $('tierAmt4').value = fineTiers.amt4;
+      }
+
+      function saveFineTiers() {
+        try {
+          const m1 = parseInt($('tierMax1').value, 10), a1 = parseInt($('tierAmt1').value, 10);
+          const m2 = parseInt($('tierMax2').value, 10), a2 = parseInt($('tierAmt2').value, 10);
+          const m3 = parseInt($('tierMax3').value, 10), a3 = parseInt($('tierAmt3').value, 10);
+          const a4 = parseInt($('tierAmt4').value, 10);
+          if (
+            isNaN(m1) || isNaN(m2) || isNaN(m3) ||
+            m1 < 1 || m2 <= m1 || m3 <= m2 ||
+            isNaN(a1) || isNaN(a2) || isNaN(a3) || isNaN(a4)
+          ) {
+            showToast('區間天數上限須嚴格遞增且金額不可為空');
+            return;
+          }
+          fineTiers = { max1: m1, amt1: a1, max2: m2, amt2: a2, max3: m3, amt3: a3, amt4: a4 };
+          safeSet(KEY_TIERS, JSON.stringify(fineTiers));
+          showToast('已儲存自訂四區間罰鍰級距表');
+          if ($('m1Result').classList.contains('show')) calcFine(false);
+        } catch (e) {
+          showToast('儲存級距表失敗');
+        }
+      }
+
+      function resetFineTiers() {
+        fineTiers = Object.assign({}, DEFAULT_TIERS);
+        safeSet(KEY_TIERS, JSON.stringify(fineTiers));
+        syncTierInputs();
+        showToast('已恢復預設 4 區間罰鍰級距');
+        if ($('m1Result').classList.contains('show')) calcFine(false);
+      }
+
+      function updateM1SubPanels() {
+        const val = $('m1Type').value;
+        $('m1MoveSub').classList.toggle('hidden', val !== 'move3m30d');
+        $('m1CustomSub').classList.toggle('hidden', val !== 'custom');
+      }
+
+      function calcFine(record) {
+        try {
+          hideModuleError('m1Error');
+          const evRes = validateDate($('m1EvY').value, $('m1EvM').value, $('m1EvD').value, currentEra);
+          if (evRes.error) { showModuleError('m1Error', '事件發生日錯誤：' + evRes.error); $('m1Result').classList.remove('show'); return; }
+          const apRes = validateDate($('m1ApY').value, $('m1ApM').value, $('m1ApD').value, currentEra);
+          if (apRes.error) { showModuleError('m1Error', '實際申報日錯誤：' + apRes.error); $('m1Result').classList.remove('show'); return; }
+
+          const eventDate = evRes.date;
+          const applyDate = apRes.date;
+
+          const elapsedFromEvent = diffDays(applyDate, eventDate);
+          if (elapsedFromEvent < 0) {
+            showModuleError('m1Error', '實際申報日不可早於事件發生日，請重新核對輸入日期。');
+            $('m1Result').classList.remove('show');
+            return;
+          }
+
+          const type = $('m1Type').value;
+          const moveMode = (document.querySelector('input[name="m1MoveMode"]:checked') || { value: 'civil' }).value;
+          const customDays = parseInt($('m1CustomDays').value, 10);
+          const weekendShift = $('m1WeekendShift').checked;
+          const extraHoliday = Math.min(15, Math.max(0, parseInt($('m1ExtraHoliday').value, 10) || 0));
+
+          const startDate = addDays(eventDate, 1);
+          let rawDeadline;
+          let typeShort = '';
+          let moveNote = '';
+
+          if (type === 'general30') {
+            rawDeadline = addDays(eventDate, 30);
+            typeShort = '一般戶籍登記(30日)';
+          } else if (type === 'birth60') {
+            rawDeadline = addDays(eventDate, 60);
+            typeShort = '出生登記(60日)';
+          } else if (type === 'move3m30d') {
+            if (moveMode === 'days120') {
+              rawDeadline = addDays(eventDate, 120);
+              typeShort = '遷徙登記(折計120日)';
+              moveNote = '採折計 120 日模式（自次日起算 120 日）。';
+            } else {
+              const m3 = calcCivilMonthsFromNextDay(eventDate, 3);
+              rawDeadline = addDays(m3.endDate, 30);
+              typeShort = '遷徙登記(3個月又30日)';
+              moveNote = '先依民法依曆算滿 3 個月末日為 ' + formatROC(m3.endDate, true) + '，再加 30 日。';
+            }
+          } else {
+            if (isNaN(customDays) || customDays < 1 || customDays > 999) {
+              showModuleError('m1Error', '自訂法定天數請輸入 1～999 之正整數。');
+              $('m1Result').classList.remove('show');
+              return;
+            }
+            rawDeadline = addDays(eventDate, customDays);
+            typeShort = '自訂法定期間(' + customDays + '日)';
+          }
+
+          let adjustedDeadline = rawDeadline;
+          const shiftNotes = [];
+          if (weekendShift) {
+            if (adjustedDeadline.dow === 6) {
+              adjustedDeadline = addDays(adjustedDeadline, 2);
+              shiftNotes.push('末日遇週六順延至週一');
+            } else if (adjustedDeadline.dow === 0) {
+              adjustedDeadline = addDays(adjustedDeadline, 1);
+              shiftNotes.push('末日遇週日順延至週一');
+            }
+          }
+          if (extraHoliday > 0) {
+            adjustedDeadline = addDays(adjustedDeadline, extraHoliday);
+            shiftNotes.push('國定假日／連假額外順延 +' + extraHoliday + ' 日');
+            if (weekendShift) {
+              if (adjustedDeadline.dow === 6) {
+                adjustedDeadline = addDays(adjustedDeadline, 2);
+                shiftNotes.push('順延後遇週六再延至週一');
+              } else if (adjustedDeadline.dow === 0) {
+                adjustedDeadline = addDays(adjustedDeadline, 1);
+                shiftNotes.push('順延後遇週日再延至週一');
+              }
+            }
+          }
+
+          const overdueDays = diffDays(applyDate, adjustedDeadline);
+          let fine = 0;
+          let tierDesc = '';
+          let heroTitle = '';
+          let heroDesc = '';
+          let isOverdue = false;
+
+          if (overdueDays <= 0) {
+            isOverdue = false;
+            fine = 0;
+            tierDesc = '未逾期・免處罰鍰';
+            heroTitle = '未逾期・免罰（NT$ 0）';
+            if (overdueDays === 0) {
+              heroDesc = '本日為法定最後免罰日，免處罰鍰。';
+            } else {
+              heroDesc = '未滿法定期限，距最後免罰日尚餘 ' + Math.abs(overdueDays) + ' 日，免處罰鍰。';
+            }
+          } else {
+            isOverdue = true;
+            if (overdueDays <= fineTiers.max1) {
+              fine = fineTiers.amt1;
+              tierDesc = '區間一（逾期 1～' + fineTiers.max1 + ' 日）';
+            } else if (overdueDays <= fineTiers.max2) {
+              fine = fineTiers.amt2;
+              tierDesc = '區間二（逾期 ' + (fineTiers.max1 + 1) + '～' + fineTiers.max2 + ' 日）';
+            } else if (overdueDays <= fineTiers.max3) {
+              fine = fineTiers.amt3;
+              tierDesc = '區間三（逾期 ' + (fineTiers.max2 + 1) + '～' + fineTiers.max3 + ' 日）';
+            } else {
+              fine = fineTiers.amt4;
+              tierDesc = '區間四（逾期 ' + (fineTiers.max3 + 1) + ' 日以上）';
+            }
+            heroTitle = '逾期 ' + overdueDays + ' 日・處罰鍰 NT$ ' + fine.toLocaleString();
+            heroDesc = '自最後免罰日之次日（' + formatROC(addDays(adjustedDeadline, 1), true) + '）起算第 1 日逾期，適用「' + tierDesc + '」。';
+          }
+
+          const hero = $('m1StatusHero');
+          hero.className = 'status-hero' + (isOverdue ? ' is-danger' : '');
+          $('m1HeroTitle').textContent = heroTitle;
+          $('m1HeroDesc').textContent = heroDesc;
+          const badge = $('m1HeroBadge');
+          badge.textContent = isOverdue ? '逾期裁罰' : '未逾期免罰';
+          badge.className = 'pill-badge ' + (isOverdue ? 'danger' : 'ok');
+
+          $('m1KpiDlCard').className = 'kpi-card' + (shiftNotes.length > 0 ? ' is-amber' : '');
+          $('m1KpiDeadline').textContent = formatROC(adjustedDeadline, true) + ' (' + WEEKDAYS[adjustedDeadline.dow].slice(2) + ')';
+          $('m1KpiDeadlineSub').textContent = formatAD(adjustedDeadline, true) + (shiftNotes.length > 0 ? '｜已順延' : '｜無順延');
+
+          $('m1KpiOvCard').className = 'kpi-card ' + (isOverdue ? 'is-danger' : 'is-ok');
+          $('m1KpiOverdue').textContent = isOverdue ? ('逾期 ' + overdueDays + ' 日') : '0 日（未逾期）';
+          $('m1KpiOverdueSub').textContent = '距事件發生日經過 ' + elapsedFromEvent + ' 日';
+
+          $('m1KpiFineCard').className = 'kpi-card ' + (isOverdue ? 'is-danger' : 'is-ok');
+          $('m1KpiFine').textContent = 'NT$ ' + fine.toLocaleString();
+          $('m1KpiFineSub').textContent = tierDesc;
+
+          const steps = [
+            '<strong>① 事件發生日（始日不算入）：</strong>' + formatROC(eventDate, false) + '（' + formatAD(eventDate, true) + ' ' + WEEKDAYS[eventDate.dow] + '）',
+            '<strong>② 法定起算日（次日第 1 日）：</strong>' + formatROC(startDate, false) + '（' + WEEKDAYS[startDate.dow] + '）' + (moveNote ? '；' + moveNote : ''),
+            '<strong>③ 法定原始末日：</strong>' + formatROC(rawDeadline, false) + '（' + formatAD(rawDeadline, true) + ' ' + WEEKDAYS[rawDeadline.dow] + '）',
+            '<strong>④ 順延後最後免罰日：</strong>' + formatROC(adjustedDeadline, false) + '（' + WEEKDAYS[adjustedDeadline.dow] + '）' + (shiftNotes.length > 0 ? '〔' + shiftNotes.join('、') + '〕' : '〔無順延〕'),
+            '<strong>⑤ 實際申報日：</strong>' + formatROC(applyDate, false) + '（' + WEEKDAYS[applyDate.dow] + '，距事件發生日共經過 ' + elapsedFromEvent + ' 日）'
+          ];
+
+          if (!isOverdue) {
+            steps.push('<strong>⑥ 逾期與裁罰判定：</strong>尚未逾期（' + (overdueDays === 0 ? '本日為最後免罰日' : '尚餘 ' + Math.abs(overdueDays) + ' 日') + '），免處罰鍰 NT$ 0。');
+          } else {
+            steps.push('<strong>⑥ 逾期起算日與裁罰依據：</strong>逾期起算日為 ' + formatROC(addDays(adjustedDeadline, 1), false) + '，共逾期 <strong>' + overdueDays + ' 日</strong>，依「' + tierDesc + '」處罰鍰 <strong>NT$ ' + fine.toLocaleString() + '</strong>。');
+          }
+
+          $('m1Timeline').innerHTML = steps.map(function (s) { return '<li>' + s + '</li>'; }).join('');
+          $('m1Result').classList.add('show');
+
+          lastCopy.m1Roc = '【罰鍰試算】' + typeShort + '｜事件日 ' + formatROC(eventDate, true) + '｜最後免罰日 ' + formatROC(adjustedDeadline, true) + '｜申報日 ' + formatROC(applyDate, true) + '｜' + heroTitle;
+          lastCopy.m1Ad = '[Fine Calc] ' + typeShort + ' | Event ' + formatAD(eventDate, true) + ' | Deadline ' + formatAD(adjustedDeadline, true) + ' | Apply ' + formatAD(applyDate, true) + ' | ' + (isOverdue ? 'Overdue ' + overdueDays + 'd, NT$' + fine : 'On-time NT$0');
+
+          if (record) {
+            pushHistory({
+              module: 'fine',
+              inputDisplay: '事件 ' + formatROC(eventDate, true),
+              resultDisplay: isOverdue ? ('逾期 ' + overdueDays + ' 日｜NT$ ' + fine) : '未逾期｜NT$ 0',
+              subDisplay: typeShort + '｜免罰日 ' + formatROC(adjustedDeadline, true),
+              csvInputRoc: formatROC(eventDate, true),
+              csvInputAd: formatAD(eventDate, true),
+              csvResultRoc: formatROC(adjustedDeadline, true) + ' / ' + (isOverdue ? 'NT$' + fine : '免罰'),
+              csvResultAd: formatAD(adjustedDeadline, true),
+              csvNote: tierDesc,
+              payload: {
+                ev: { y: eventDate.y, m: eventDate.m, d: eventDate.d },
+                ap: { y: applyDate.y, m: applyDate.m, d: applyDate.d },
+                type: type, moveMode: moveMode, customDays: isNaN(customDays) ? 30 : customDays,
+                weekendShift: weekendShift, extraHoliday: extraHoliday
+              }
+            });
+          }
+        } catch (err) {
+          showModuleError('m1Error', '罰鍰計算過程發生預期外錯誤，請檢查輸入內容。');
+        }
+      }
+
+      /* ========================================================================
+         6. 模組 02：保護令效期計算（家暴法第 15 條，始日算入）
+         ======================================================================== */
+      function buildProtectionCard(title, badge, startObj, months) {
+        const res = calcCivilMonthsInclusive(startObj, months);
+        const totalDays = diffDays(res.endDate, startObj) + 1;
+        const wk = WEEKDAYS[res.endDate.dow];
+        const rocEnd = formatROC(res.endDate, false);
+        const adEnd = formatAD(res.endDate, true);
+        return (
+          '<div class="exec-card">' +
+            '<div>' +
+              '<div class="exec-card-head">' +
+                '<span class="exec-card-title">' + escapeHtml(title) + '</span>' +
+                '<span class="pill-badge">' + escapeHtml(badge) + '</span>' +
+              '</div>' +
+              '<div class="exec-card-sub tabular" style="margin-top:6px;">效期：' + formatROC(startObj, true) + ' ～ ' + formatROC(res.endDate, true) + '</div>' +
+              '<div class="exec-card-main tabular" style="margin-top:6px;">' + escapeHtml(rocEnd) + '</div>' +
+              '<div class="exec-card-sub tabular" style="margin-top:2px;">' + escapeHtml(wk) + '｜西元 ' + escapeHtml(adEnd) + '（共 ' + totalDays + ' 日）</div>' +
+            '</div>' +
+            '<div class="copy-bar" style="margin-bottom:0;margin-top:6px;">' +
+              '<button type="button" class="btn-copy m2-copy-btn" data-copy="' + escapeHtml(rocEnd + '（' + wk + '）') + '">複製民國</button>' +
+              '<button type="button" class="btn-copy m2-copy-btn" data-copy="' + escapeHtml(adEnd) + '">複製西元</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function calcProtection(record) {
+        try {
+          hideModuleError('m2Error');
+          const res = validateDate($('m2Y').value, $('m2M').value, $('m2D').value, currentEra);
+          if (res.error) { showModuleError('m2Error', res.error); $('m2Result').classList.remove('show'); return; }
+          const st = res.date;
+
+          const r12 = calcCivilMonthsInclusive(st, 12);
+          const r18 = calcCivilMonthsInclusive(st, 18);
+          const r24 = calcCivilMonthsInclusive(st, 24);
+
+          $('m2CardsGrid').innerHTML =
+            buildProtectionCard('1 年效期（12 個月）', '1 年', st, 12) +
+            buildProtectionCard('1 年半效期（18 個月）', '1.5 年', st, 18) +
+            buildProtectionCard('2 年效期（24 個月）', '法定上限', st, 24);
+
+          const customM = parseInt($('m2CustomMonths').value, 10);
+          if (!isNaN(customM) && customM >= 1 && customM <= 24) {
+            $('m2CustomResultWrap').innerHTML = buildProtectionCard('自訂試算（' + customM + ' 個月）', customM + ' 個月', st, customM);
+          } else {
+            $('m2CustomResultWrap').innerHTML = '';
+          }
+
+          $('m2Timeline').innerHTML = [
+            '<strong>保護令核發（生效）日：</strong>' + formatROC(st, false) + '（' + formatAD(st, true) + ' ' + WEEKDAYS[st.dow] + '）',
+            '<strong>法規依據：</strong>《家庭暴力防治法》第 15 條第 1 項規定，通常保護令之有效期間為二年以下，自核發時起生效（<strong>始日算入</strong>）。',
+            '<strong>計算規則：</strong>' + r12.note
+          ].map(function (s) { return '<li>' + s + '</li>'; }).join('');
+          $('m2Result').classList.add('show');
+
+          if (record) {
+            pushHistory({
+              module: 'protection',
+              inputDisplay: '核發 ' + formatROC(st, true),
+              resultDisplay: '1年 ' + formatROC(r12.endDate, true) + '｜2年 ' + formatROC(r24.endDate, true),
+              subDisplay: '1.5年 ' + formatROC(r18.endDate, true),
+              csvInputRoc: formatROC(st, true),
+              csvInputAd: formatAD(st, true),
+              csvResultRoc: '1年:' + formatROC(r12.endDate, true) + ' / 1.5年:' + formatROC(r18.endDate, true) + ' / 2年:' + formatROC(r24.endDate, true),
+              csvResultAd: '1年:' + formatAD(r12.endDate, true) + ' / 2年:' + formatAD(r24.endDate, true),
+              csvNote: '始日算入',
+              payload: { st: { y: st.y, m: st.m, d: st.d }, customM: isNaN(customM) ? '' : customM }
+            });
+          }
+        } catch (err) {
+          showModuleError('m2Error', '保護令效期計算發生錯誤。');
+        }
+      }
+
+      /* ========================================================================
+         7. 模組 03：滿 18 歲成年日（民法第 124 條）
+         ======================================================================== */
+      function calcAdult18(record) {
+        try {
+          hideModuleError('m3Error');
+          const res = validateDate($('m3Y').value, $('m3M').value, $('m3D').value, currentEra);
+          if (res.error) { showModuleError('m3Error', res.error); $('m3Result').classList.remove('show'); return; }
+          const b = res.date;
+
+          let adultDate;
+          let note = '依民法第 124 條，年齡自出生之日起算，18 歲生日當日即滿 18 歲。';
+          if (b.m === 2 && b.d === 29) {
+            adultDate = makeDate(b.y + 18, 3, 1);
+            note = '閏年 2 月 29 日出生者，18 年後為平年無 2 月 29 日；依實務函釋以 2 月 28 日 24 時期滿、3 月 1 日起滿 18 歲成年。';
+          } else {
+            adultDate = makeDate(b.y + 18, b.m, b.d);
+          }
+
+          const today = todayDate();
+          const remain = diffDays(adultDate, today);
+          const badge = $('m3StatusBadge');
+          if (remain <= 0) {
+            badge.textContent = remain === 0 ? '今日滿 18 歲成年' : '已成年（已滿 ' + Math.abs(remain) + ' 天）';
+            badge.className = 'pill-badge ok';
+          } else {
+            badge.textContent = '尚未成年（尚餘 ' + remain + ' 天）';
+            badge.className = 'pill-badge warn';
+          }
+
+          const wk = WEEKDAYS[adultDate.dow];
+          $('m3RocMain').textContent = formatROC(adultDate, false);
+          $('m3Weekday').textContent = wk;
+          $('m3AdSub').textContent = '西元 ' + formatAD(adultDate, false) + '（' + formatAD(adultDate, true) + '）';
+          lastCopy.m3Roc = formatROC(adultDate, false) + '（' + wk + '）';
+          lastCopy.m3Ad = formatAD(adultDate, true);
+
+          const transStart = toSerial(2003, 1, 2);
+          const transEnd = toSerial(2005, 1, 1);
+          const transEl = $('m3TransitionAlert');
+          if (b.serial >= transStart && b.serial <= transEnd) {
+            transEl.className = 'alert-card';
+            transEl.innerHTML = '<div class="alert-title">民法下修成年年齡過渡條款提醒</div><div>民國 92 年 1 月 2 日至 94 年 1 月 1 日出生者，滿 18 歲當日為上述日期，惟因民法第 12 條修正條文於民國 112 年 1 月 1 日施行，法律上成年日為 <strong>民國 112 年 1 月 1 日</strong>。</div>';
+          } else {
+            transEl.className = 'alert-card hidden';
+          }
+
+          $('m3Timeline').innerHTML = [
+            '<strong>出生日期：</strong>' + formatROC(b, false) + '（' + formatAD(b, true) + ' ' + WEEKDAYS[b.dow] + '）',
+            '<strong>計算說明：</strong>' + note
+          ].map(function (s) { return '<li>' + s + '</li>'; }).join('');
+          $('m3Result').classList.add('show');
+
+          if (record) {
+            pushHistory({
+              module: 'adult18',
+              inputDisplay: '生日 ' + formatROC(b, true),
+              resultDisplay: formatROC(adultDate, true) + ' (' + wk.slice(2) + ')',
+              subDisplay: badge.textContent,
+              csvInputRoc: formatROC(b, true),
+              csvInputAd: formatAD(b, true),
+              csvResultRoc: formatROC(adultDate, false),
+              csvResultAd: formatAD(adultDate, true),
+              csvNote: badge.textContent,
+              payload: { b: { y: b.y, m: b.m, d: b.d } }
+            });
+          }
+        } catch (err) {
+          showModuleError('m3Error', '成年日計算發生錯誤。');
+        }
+      }
+
+      /* ========================================================================
+         8. 模組 04：受胎期計算（民法第 1062 條＋第 1063 條）
+         ======================================================================== */
+      function calcConception(record) {
+        try {
+          hideModuleError('m4Error');
+          const res = validateDate($('m4Y').value, $('m4M').value, $('m4D').value, currentEra);
+          if (res.error) { showModuleError('m4Error', res.error); $('m4Result').classList.remove('show'); return; }
+          const b = res.date;
+
+          const mode = (document.querySelector('input[name="m4Mode"]:checked') || { value: 'includeBirth' }).value;
+          const inc = mode === 'includeBirth';
+          const cStart = addDays(b, inc ? -301 : -302);
+          const cEnd = addDays(b, inc ? -180 : -181);
+
+          const rocFull = formatROC(cStart, false) + ' ～ ' + formatROC(cEnd, false);
+          const rocCompact = formatROC(cStart, true) + ' ～ ' + formatROC(cEnd, true);
+          const adRange = formatAD(cStart, true) + ' ～ ' + formatAD(cEnd, true);
+
+          $('m4RuleTag').textContent = '民法第 1062 條受胎期間｜' + (inc ? '實務標準：出生日算入' : '對照模式：出生日不算入');
+          $('m4RocMain').textContent = rocFull;
+          $('m4AdSub').textContent = '西元 ' + adRange + '（起日 ' + WEEKDAYS[cStart.dow] + ' ～ 迄日 ' + WEEKDAYS[cEnd.dow] + '）';
+          lastCopy.m4Roc = rocFull + '（共 122 日）';
+          lastCopy.m4Ad = adRange;
+
+          const msY = $('m4MsY').value.trim(), msM = $('m4MsM').value.trim(), msD = $('m4MsD').value.trim();
+          const meY = $('m4MeY').value.trim(), meM = $('m4MeM').value.trim(), meD = $('m4MeD').value.trim();
+          const hasStart = Boolean(msY || msM || msD);
+          const hasEnd = Boolean(meY || meM || meD);
+          const ovEl = $('m4OverlapCard');
+          let marriagePayload = null;
+          let noteText = inc ? '出生日算入' : '出生日不算入';
+
+          if (!hasStart && !hasEnd) {
+            ovEl.className = 'alert-card hidden';
+          } else if (!hasStart && hasEnd) {
+            ovEl.className = 'alert-card';
+            ovEl.innerHTML = '<div class="alert-title">請填寫結婚登記日</div><div>進行民法第 1063 條婚生推定比對前，請先輸入完整的結婚登記日。</div>';
+          } else {
+            const ms = validateDate(msY, msM, msD, currentEra);
+            const me = hasEnd ? validateDate(meY, meM, meD, currentEra) : null;
+            if (ms.error) {
+              ovEl.className = 'alert-card';
+              ovEl.innerHTML = '<div class="alert-title">結婚登記日錯誤</div><div>' + ms.error + '</div>';
+            } else if (me && me.error) {
+              ovEl.className = 'alert-card';
+              ovEl.innerHTML = '<div class="alert-title">離婚／婚姻消滅日錯誤</div><div>' + me.error + '</div>';
+            } else if (me && diffDays(me.date, ms.date) < 0) {
+              ovEl.className = 'alert-card is-danger';
+              ovEl.innerHTML = '<div class="alert-title">婚姻期間邏輯有誤</div><div>離婚／婚姻消滅日不可早於結婚登記日。</div>';
+            } else {
+              marriagePayload = {
+                ms: { y: ms.date.y, m: ms.date.m, d: ms.date.d },
+                me: me ? { y: me.date.y, m: me.date.m, d: me.date.d } : null
+              };
+              const mStartS = ms.date.serial;
+              const mEndS = me ? me.date.serial : Infinity;
+              const overlap = mStartS <= cEnd.serial && mEndS >= cStart.serial;
+              const isBoundary = (me && mEndS === cStart.serial) || mStartS === cEnd.serial;
+
+              if (!overlap) {
+                noteText += '｜無重疊';
+                ovEl.className = 'alert-card is-danger';
+                ovEl.innerHTML = '<div class="alert-title">✕ 無重疊（未在婚姻關係存續中受胎）</div><div>婚姻期間與受胎期間無重疊，不適用民法第 1063 條第 1 項婚生推定。</div>';
+              } else {
+                const ovStart = fromSerial(Math.max(mStartS, cStart.serial));
+                const ovEnd = fromSerial(Math.min(mEndS, cEnd.serial));
+                const ovDays = diffDays(ovEnd, ovStart) + 1;
+                if (isBoundary) {
+                  noteText += '｜邊界日重疊';
+                  ovEl.className = 'alert-card';
+                  ovEl.innerHTML = '<div class="alert-title">⚠ 邊界日重疊（需審酌結婚／消滅確切時點）</div><div>重疊區間：<strong>' + formatROC(ovStart, true) + ' ～ ' + formatROC(ovEnd, true) + '（共 ' + ovDays + ' 日）</strong>。結婚登記日或婚姻消滅日恰落於受胎期間邊界日，請依登記確切時點與個案事實認定。</div>';
+                } else {
+                  noteText += '｜推定為婚生子女';
+                  ovEl.className = 'alert-card is-ok';
+                  ovEl.innerHTML = '<div class="alert-title">✓ 婚姻期間與受胎期間有重疊（推定為婚生子女）</div><div>重疊區間：<strong>' + formatROC(ovStart, true) + ' ～ ' + formatROC(ovEnd, true) + '（共 ' + ovDays + ' 日）</strong>。依民法第 1063 條第 1 項推定為婚生子女。</div>';
+                }
+              }
+            }
+          }
+
+          $('m4Timeline').innerHTML = [
+            '<strong>受胎期間起日（回溯第 302 日）：</strong>' + formatROC(cStart, false) + '（' + formatAD(cStart, true) + ' ' + WEEKDAYS[cStart.dow] + '）',
+            '<strong>受胎期間迄日（回溯第 181 日）：</strong>' + formatROC(cEnd, false) + '（' + formatAD(cEnd, true) + ' ' + WEEKDAYS[cEnd.dow] + '）',
+            '<strong>子女出生日（回溯基準日）：</strong>' + formatROC(b, false) + '（' + formatAD(b, true) + ' ' + WEEKDAYS[b.dow] + '）',
+            '<strong>法規依據：</strong>民法第 1062 條第 1 項「從子女出生日回溯第 181 日起至第 302 日止，為受胎期間」（最高法院 94 年第 7 次民庭決議採出生日算入為第 1 日，共 122 日）。'
+          ].map(function (s) { return '<li>' + s + '</li>'; }).join('');
+          $('m4Result').classList.add('show');
+
+          if (record) {
+            pushHistory({
+              module: 'conception',
+              inputDisplay: '出生 ' + formatROC(b, true),
+              resultDisplay: rocCompact,
+              subDisplay: noteText,
+              csvInputRoc: formatROC(b, true),
+              csvInputAd: formatAD(b, true),
+              csvResultRoc: rocFull,
+              csvResultAd: adRange,
+              csvNote: noteText,
+              payload: { b: { y: b.y, m: b.m, d: b.d }, mode: mode, marriage: marriagePayload }
+            });
+          }
+        } catch (err) {
+          showModuleError('m4Error', '受胎期間計算發生錯誤。');
+        }
+      }
+
+      /* ========================================================================
+         9. 模組 05：臺南生育獎勵金（作業要點第 3 點第 2 項、第 5 點）
+         ======================================================================== */
+      function applyM5ViewMode() {
+        const grid = $('m5CardsGrid');
+        $('m5CardResidency').style.display = (m5ViewMode === 'both' || m5ViewMode === 'residency') ? '' : 'none';
+        $('m5CardDeadline').style.display = (m5ViewMode === 'both' || m5ViewMode === 'deadline') ? '' : 'none';
+        grid.classList.toggle('single-col', m5ViewMode !== 'both');
+      }
+
+      function findLatestResidencyDate(birthObj) {
+        let best = null;
+        for (let offset = -200; offset <= -160; offset++) {
+          const cand = addDays(birthObj, offset);
+          const res = calcCivilMonthsInclusive(cand, 6);
+          if (res.endDate.serial <= birthObj.serial) {
+            best = cand;
+          }
+        }
+        return best;
+      }
+
+      function checkParentMoveIn(birthObj) {
+        const mvEl = $('m5MoveResult');
+        const y = $('m5MvY').value.trim(), m = $('m5MvM').value.trim(), d = $('m5MvD').value.trim();
+        if (!y && !m && !d) {
+          mvEl.className = 'alert-card hidden';
+          return;
+        }
+        const mv = validateDate(y, m, d, currentEra);
+        if (mv.error) {
+          mvEl.className = 'alert-card';
+          mvEl.innerHTML = '<div class="alert-title">遷入日期錯誤</div><div>' + mv.error + '</div>';
+          return;
+        }
+        if (diffDays(mv.date, birthObj) > 0) {
+          mvEl.className = 'alert-card is-danger';
+          mvEl.innerHTML = '<div class="alert-title">✕ 不符合設籍要件</div><div>遷入日晚於新生兒出生日，不符合連續設籍滿 6 個月規定。</div>';
+          return;
+        }
+        const res = calcCivilMonthsInclusive(mv.date, 6);
+        const actualDays = diffDays(birthObj, mv.date) + 1;
+        if (res.endDate.serial <= birthObj.serial) {
+          const extra = diffDays(birthObj, res.endDate);
+          mvEl.className = 'alert-card is-ok';
+          mvEl.innerHTML =
+            '<div class="alert-title">✓ 符合連續設籍滿 6 個月資格</div>' +
+            '<div>實際設籍共 <strong>' + actualDays + ' 日</strong>，滿 6 個月屆滿日為 <strong>' + formatROC(res.endDate, false) + '</strong>（已超出要件 ' + extra + ' 日）。<br>※ 提醒：申請時仍須設籍本市，且期間不可遷出。</div>';
+        } else {
+          const shortDays = diffDays(res.endDate, birthObj);
+          mvEl.className = 'alert-card is-danger';
+          mvEl.innerHTML =
+            '<div class="alert-title">✕ 未滿 6 個月（不符合設籍要件）</div>' +
+            '<div>實際設籍共 <strong>' + actualDays + ' 日</strong>，滿 6 個月屆滿日為 <strong>' + formatROC(res.endDate, false) + '</strong>，距離新生兒出生日尚差 <strong>' + shortDays + ' 日</strong>。</div>';
+        }
+      }
+
+      function calcTainanBirth(record) {
+        try {
+          hideModuleError('m5Error');
+          const res = validateDate($('m5Y').value, $('m5M').value, $('m5D').value, currentEra);
+          if (res.error) { showModuleError('m5Error', res.error); $('m5Result').classList.remove('show'); return; }
+          const b = res.date;
+
+          const latestMove = findLatestResidencyDate(b);
+          $('m5ResRoc').textContent = formatROC(latestMove, false) + '（含）以前';
+          $('m5ResAd').textContent = '西元 ' + formatAD(latestMove, true) + '（' + WEEKDAYS[latestMove.dow] + '）以前';
+          lastCopy.m5ResRoc = formatROC(latestMove, false) + '（含）以前';
+          lastCopy.m5ResAd = formatAD(latestMove, true);
+
+          $('m5ResTimeline').innerHTML = [
+            '<strong>新生兒出生日：</strong>' + formatROC(b, false) + '（' + formatAD(b, true) + '）',
+            '<strong>最晚遷入日（連續滿 6 個月）：</strong>' + formatROC(latestMove, false) + '（含）以前遷入並持續設籍至出生日即符合要件。'
+          ].map(function (s) { return '<li>' + s + '</li>'; }).join('');
+          checkParentMoveIn(b);
+
+          const startDate = addDays(b, 1);
+          const rawDl = addDays(b, 180);
+          const isWknd = rawDl.dow === 0 || rawDl.dow === 6;
+          const effDl = isWknd ? addDays(rawDl, rawDl.dow === 6 ? 2 : 1) : rawDl;
+
+          $('m5DlRoc').textContent = formatROC(rawDl, false) + '（' + WEEKDAYS[rawDl.dow] + '）';
+          $('m5DlAd').textContent = '西元 ' + formatAD(rawDl, false) + '（' + formatAD(rawDl, true) + '）';
+          lastCopy.m5DlRoc = formatROC(rawDl, false) + '（' + WEEKDAYS[rawDl.dow] + '）';
+          lastCopy.m5DlAd = formatAD(rawDl, true);
+
+          const wkAlert = $('m5DlWeekendAlert');
+          if (isWknd) {
+            wkAlert.className = 'alert-card';
+            wkAlert.innerHTML = '<div class="alert-title">例假日順延提醒</div><div>第 180 日適逢 <strong>' + WEEKDAYS[rawDl.dow] + '</strong>，依行政程序法第 48 條順延至次一上班日（週一）為 <strong>' + formatROC(effDl, false) + '（' + formatAD(effDl, true) + '）</strong>（未計入國定假日）。</div>';
+          } else {
+            wkAlert.className = 'alert-card hidden';
+          }
+
+          const remain = diffDays(effDl, todayDate());
+          const dlBadge = $('m5DlStatusBadge');
+          if (remain >= 0) {
+            dlBadge.textContent = '仍在期限內（尚餘 ' + remain + ' 日）';
+            dlBadge.className = 'pill-badge ok';
+          } else {
+            dlBadge.textContent = '已逾期限（逾期 ' + Math.abs(remain) + ' 日）';
+            dlBadge.className = 'pill-badge danger';
+          }
+
+          $('m5DlTimeline').innerHTML = [
+            '<strong>起算日（出生次日，第 1 日）：</strong>' + formatROC(startDate, false),
+            '<strong>第 180 日（申請截止日）：</strong>' + formatROC(rawDl, false) + '（' + WEEKDAYS[rawDl.dow] + '）'
+          ].map(function (s) { return '<li>' + s + '</li>'; }).join('');
+
+          applyM5ViewMode();
+          $('m5Result').classList.add('show');
+
+          if (record) {
+            pushHistory({
+              module: 'tainanBirth',
+              inputDisplay: '出生 ' + formatROC(b, true),
+              resultDisplay: '設籍≦' + formatROC(latestMove, true) + '｜期限 ' + formatROC(rawDl, true),
+              subDisplay: dlBadge.textContent,
+              csvInputRoc: formatROC(b, true),
+              csvInputAd: formatAD(b, true),
+              csvResultRoc: '設籍:' + formatROC(latestMove, true) + '以前 / 期限:' + formatROC(rawDl, true),
+              csvResultAd: '設籍:' + formatAD(latestMove, true) + ' / 期限:' + formatAD(rawDl, true),
+              csvNote: dlBadge.textContent,
+              payload: { b: { y: b.y, m: b.m, d: b.d } }
+            });
+          }
+        } catch (err) {
+          showModuleError('m5Error', '生育獎勵金計算發生錯誤。');
+        }
+      }
+
+      /* ========================================================================
+         10. 計算紀錄（單筆刪除、清空、點擊帶回與 CSV 匯出）
+         ======================================================================== */
+      function loadHistory() {
+        try {
+          const raw = safeGet(KEY_HISTORY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          historyRecords = Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          historyRecords = [];
+        }
+        renderHistory();
+      }
+
+      function saveHistory() {
+        try { safeSet(KEY_HISTORY, JSON.stringify(historyRecords)); } catch (e) {}
+      }
+
+      function pushHistory(rec) {
+        const now = new Date();
+        rec.time = pad(now.getHours()) + ':' + pad(now.getMinutes());
+        if (historyRecords.length > 0) {
+          const top = historyRecords[0];
+          if (top.module === rec.module && top.inputDisplay === rec.inputDisplay && top.resultDisplay === rec.resultDisplay) {
+            return;
+          }
+        }
+        historyRecords.unshift(rec);
+        if (historyRecords.length > MAX_HISTORY) historyRecords = historyRecords.slice(0, MAX_HISTORY);
+        saveHistory();
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const list = $('historyList');
+        if (!list) return;
+        if (historyRecords.length === 0) {
+          list.innerHTML = '<div class="empty-state">尚無計算紀錄<br>各模組按下計算後將自動儲存於本機</div>';
+          return;
+        }
+        list.innerHTML = historyRecords.map(function (item, idx) {
+          return (
+            '<div class="history-item" data-idx="' + idx + '" title="點擊帶回該筆計算資料">' +
+              '<div class="history-top">' +
+                '<div class="history-top-left">' +
+                  '<span class="history-mod">' + escapeHtml(MODULE_NAMES[item.module] || item.module) + '</span>' +
+                  '<span class="history-time tabular">' + escapeHtml(item.inputDisplay) + '・' + escapeHtml(item.time || '') + '</span>' +
+                '</div>' +
+                '<button type="button" class="btn-del-item" data-del="' + idx + '" title="刪除此筆紀錄" aria-label="刪除此筆紀錄">✕</button>' +
+              '</div>' +
+              '<div class="history-result tabular">' + escapeHtml(item.resultDisplay) + '</div>' +
+              (item.subDisplay ? '<div class="history-sub tabular">' + escapeHtml(item.subDisplay) + '</div>' : '') +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function deleteHistoryItem(idx) {
+        historyRecords.splice(idx, 1);
+        saveHistory();
+        renderHistory();
+        showToast('已刪除該筆紀錄');
+      }
+
+      function restoreHistory(idx) {
+        const item = historyRecords[idx];
+        if (!item || !item.payload) return;
+        const p = item.payload;
+        switchModule(item.module);
+
+        if (item.module === 'fine') {
+          $('m1Type').value = p.type || 'general30';
+          updateM1SubPanels();
+          const r = document.querySelector('input[name="m1MoveMode"][value="' + (p.moveMode || 'civil') + '"]');
+          if (r) r.checked = true;
+          $('m1CustomDays').value = p.customDays || 30;
+          $('m1WeekendShift').checked = Boolean(p.weekendShift);
+          $('m1ExtraHoliday').value = p.extraHoliday || 0;
+          fillDateFields('m1EvY', 'm1EvM', 'm1EvD', makeDate(p.ev.y, p.ev.m, p.ev.d));
+          fillDateFields('m1ApY', 'm1ApM', 'm1ApD', makeDate(p.ap.y, p.ap.m, p.ap.d));
+          calcFine(false);
+        } else if (item.module === 'protection') {
+          fillDateFields('m2Y', 'm2M', 'm2D', makeDate(p.st.y, p.st.m, p.st.d));
+          $('m2CustomMonths').value = p.customM || '';
+          calcProtection(false);
+        } else if (item.module === 'adult18') {
+          fillDateFields('m3Y', 'm3M', 'm3D', makeDate(p.b.y, p.b.m, p.b.d));
+          calcAdult18(false);
+        } else if (item.module === 'conception') {
+          fillDateFields('m4Y', 'm4M', 'm4D', makeDate(p.b.y, p.b.m, p.b.d));
+          const r = document.querySelector('input[name="m4Mode"][value="' + (p.mode || 'includeBirth') + '"]');
+          if (r) r.checked = true;
+          if (p.marriage) {
+            fillDateFields('m4MsY', 'm4MsM', 'm4MsD', makeDate(p.marriage.ms.y, p.marriage.ms.m, p.marriage.ms.d));
+            if (p.marriage.me) {
+              fillDateFields('m4MeY', 'm4MeM', 'm4MeD', makeDate(p.marriage.me.y, p.marriage.me.m, p.marriage.me.d));
+            } else {
+              $('m4MeY').value = ''; $('m4MeM').value = ''; $('m4MeD').value = '';
+            }
+            $('m4MarriageDetails').open = true;
+          } else {
+            ['m4MsY', 'm4MsM', 'm4MsD', 'm4MeY', 'm4MeM', 'm4MeD'].forEach(function (id) { $(id).value = ''; });
+          }
+          calcConception(false);
+        } else if (item.module === 'tainanBirth') {
+          fillDateFields('m5Y', 'm5M', 'm5D', makeDate(p.b.y, p.b.m, p.b.d));
+          calcTainanBirth(false);
+        }
+        showToast('已帶回該筆計算資料');
+      }
+
+      function handleClearHistory() {
+        const btn = $('btnClearHistory');
+        if (historyRecords.length === 0) {
+          showToast('目前沒有可清空的紀錄');
+          return;
+        }
+        if (!isConfirmingClear) {
+          isConfirmingClear = true;
+          btn.textContent = '再按確認';
+          btn.classList.add('confirming');
+          clearConfirmTimer = setTimeout(function () {
+            isConfirmingClear = false;
+            btn.textContent = '清空';
+            btn.classList.remove('confirming');
+          }, 3000);
+          return;
+        }
+        clearTimeout(clearConfirmTimer);
+        isConfirmingClear = false;
+        btn.textContent = '清空';
+        btn.classList.remove('confirming');
+        historyRecords = [];
+        saveHistory();
+        renderHistory();
+        showToast('已清空所有計算紀錄');
+      }
+
+      function exportCSV() {
+        try {
+          if (historyRecords.length === 0) {
+            showToast('尚無紀錄可匯出');
+            return;
+          }
+          const header = ['模組', '輸入日期(民國)', '輸入日期(西元)', '計算結果(民國)', '計算結果(西元)', '備註／狀態'];
+          const rows = historyRecords.map(function (r) {
+            return [
+              MODULE_NAMES[r.module] || r.module,
+              r.csvInputRoc || '',
+              r.csvInputAd || '',
+              r.csvResultRoc || '',
+              r.csvResultAd || '',
+              r.csvNote || ''
+            ];
+          });
+          const csv = '\uFEFF' + [header].concat(rows).map(function (cols) {
+            return cols.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',');
+          }).join('\r\n');
+
+          const t = todayDate();
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = '效期計算機_紀錄_' + t.y + pad(t.m) + pad(t.d) + '.csv';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('已匯出 Excel 相容 CSV 報表');
+        } catch (e) {
+          showToast('匯出 CSV 失敗');
+        }
+      }
+
+      /* ========================================================================
+         11. DOMContentLoaded 統一初始化與事件綁定
+         ======================================================================== */
+      function bindEnter(ids, fn) {
+        ids.forEach(function (id) {
+          const el = $(id);
+          if (!el) return;
+          el.addEventListener('focus', function () { el.select(); });
+          el.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); fn(true); }
+          });
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        cleanupLegacyServiceWorkers();
+        applyTheme(safeGet(KEY_THEME) || 'light');
+        initAccessGate();
+        loadFineTiers();
+        loadHistory();
+
+        const today = todayDate();
+        fillDateFields('m1EvY', 'm1EvM', 'm1EvD', today);
+        fillDateFields('m1ApY', 'm1ApM', 'm1ApD', today);
+        fillDateFields('m2Y', 'm2M', 'm2D', today);
+        fillDateFields('m4Y', 'm4M', 'm4D', today);
+        fillDateFields('m5Y', 'm5M', 'm5D', today);
+        updateEraLabels();
+
+        // 頂部工具列事件
+        $('btnEraRoc').addEventListener('click', function () { setEra('roc'); });
+        $('btnEraAd').addEventListener('click', function () { setEra('ad'); });
+        $('themeToggleBtn').addEventListener('click', function () {
+          applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+        });
+        $('btnGlobalQuick').addEventListener('click', applyGlobalQuickCode);
+        $('globalQuickCode').addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); applyGlobalQuickCode(); }
+        });
+
+        // 五模組分頁切換
+        $('moduleNav').addEventListener('click', function (e) {
+          const btn = e.target.closest('.mod-tab');
+          if (btn) switchModule(btn.getAttribute('data-module'));
+        });
+
+        // 模組 01 事件
+        $('m1Type').addEventListener('change', function () {
+          updateM1SubPanels();
+          if ($('m1Result').classList.contains('show')) calcFine(false);
+        });
+        document.querySelectorAll('input[name="m1MoveMode"]').forEach(function (r) {
+          r.addEventListener('change', function () { if ($('m1Result').classList.contains('show')) calcFine(false); });
+        });
+        ['m1WeekendShift', 'm1ExtraHoliday'].forEach(function (id) {
+          $(id).addEventListener('change', function () { if ($('m1Result').classList.contains('show')) calcFine(false); });
+        });
+        $('m1EvToday').addEventListener('click', function () { fillDateFields('m1EvY', 'm1EvM', 'm1EvD', todayDate()); });
+        $('m1ApToday').addEventListener('click', function () { fillDateFields('m1ApY', 'm1ApM', 'm1ApD', todayDate()); });
+        bindEnter(['m1EvY', 'm1EvM', 'm1EvD', 'm1ApY', 'm1ApM', 'm1ApD', 'm1CustomDays', 'm1ExtraHoliday'], calcFine);
+        $('m1CalcBtn').addEventListener('click', function () { calcFine(true); });
+        $('m1CopyRoc').addEventListener('click', function () { copyText(lastCopy.m1Roc, $('m1CopyRoc')); });
+        $('m1CopyAd').addEventListener('click', function () { copyText(lastCopy.m1Ad, $('m1CopyAd')); });
+        $('btnSaveTiers').addEventListener('click', saveFineTiers);
+        $('btnResetTiers').addEventListener('click', resetFineTiers);
+
+        // 模組 02 事件
+        $('m2Today').addEventListener('click', function () { fillDateFields('m2Y', 'm2M', 'm2D', todayDate()); });
+        bindEnter(['m2Y', 'm2M', 'm2D', 'm2CustomMonths'], calcProtection);
+        $('m2Preset6').addEventListener('click', function () { $('m2CustomMonths').value = 6; calcProtection(false); });
+        $('m2Preset9').addEventListener('click', function () { $('m2CustomMonths').value = 9; calcProtection(false); });
+        $('m2ClearCustom').addEventListener('click', function () { $('m2CustomMonths').value = ''; if ($('m2Result').classList.contains('show')) calcProtection(false); });
+        $('m2CalcBtn').addEventListener('click', function () { calcProtection(true); });
+        $('m2Result').addEventListener('click', function (e) {
+          const btn = e.target.closest('.m2-copy-btn');
+          if (btn) copyText(btn.getAttribute('data-copy'), btn);
+        });
+
+        // 模組 03 事件
+        $('m3Today').addEventListener('click', function () { fillDateFields('m3Y', 'm3M', 'm3D', todayDate()); });
+        bindEnter(['m3Y', 'm3M', 'm3D'], calcAdult18);
+        $('m3CalcBtn').addEventListener('click', function () { calcAdult18(true); });
+        $('m3CopyRoc').addEventListener('click', function () { copyText(lastCopy.m3Roc, $('m3CopyRoc')); });
+        $('m3CopyAd').addEventListener('click', function () { copyText(lastCopy.m3Ad, $('m3CopyAd')); });
+
+        // 模組 04 事件
+        $('m4Today').addEventListener('click', function () { fillDateFields('m4Y', 'm4M', 'm4D', todayDate()); });
+        document.querySelectorAll('input[name="m4Mode"]').forEach(function (r) {
+          r.addEventListener('change', function () { if ($('m4Result').classList.contains('show')) calcConception(false); });
+        });
+        bindEnter(['m4Y', 'm4M', 'm4D', 'm4MsY', 'm4MsM', 'm4MsD', 'm4MeY', 'm4MeM', 'm4MeD'], calcConception);
+        $('m4ClearMarriage').addEventListener('click', function () {
+          ['m4MsY', 'm4MsM', 'm4MsD', 'm4MeY', 'm4MeM', 'm4MeD'].forEach(function (id) { $(id).value = ''; });
+          if ($('m4Result').classList.contains('show')) calcConception(false);
+          showToast('已清除婚姻比對日期');
+        });
+        $('m4CalcBtn').addEventListener('click', function () { calcConception(true); });
+        $('m4CopyRoc').addEventListener('click', function () { copyText(lastCopy.m4Roc, $('m4CopyRoc')); });
+        $('m4CopyAd').addEventListener('click', function () { copyText(lastCopy.m4Ad, $('m4CopyAd')); });
+
+        // 模組 05 事件
+        $('m5Today').addEventListener('click', function () { fillDateFields('m5Y', 'm5M', 'm5D', todayDate()); });
+        bindEnter(['m5Y', 'm5M', 'm5D'], calcTainanBirth);
+        $('m5ViewPills').addEventListener('click', function (e) {
+          const btn = e.target.closest('.view-pill');
+          if (!btn) return;
+          m5ViewMode = btn.getAttribute('data-view');
+          document.querySelectorAll('#m5ViewPills .view-pill').forEach(function (p) {
+            p.classList.toggle('active', p === btn);
+          });
+          applyM5ViewMode();
+        });
+        $('m5CalcBtn').addEventListener('click', function () { calcTainanBirth(true); });
+        $('m5CopyResRoc').addEventListener('click', function () { copyText(lastCopy.m5ResRoc, $('m5CopyResRoc')); });
+        $('m5CopyResAd').addEventListener('click', function () { copyText(lastCopy.m5ResAd, $('m5CopyResAd')); });
+        $('m5CopyDlRoc').addEventListener('click', function () { copyText(lastCopy.m5DlRoc, $('m5CopyDlRoc')); });
+        $('m5CopyDlAd').addEventListener('click', function () { copyText(lastCopy.m5DlAd, $('m5CopyDlAd')); });
+        $('m5CheckMoveBtn').addEventListener('click', function () {
+          const b = validateDate($('m5Y').value, $('m5M').value, $('m5D').value, currentEra);
+          if (b.error) { showModuleError('m5Error', b.error); return; }
+          checkParentMoveIn(b.date);
+        });
+        $('m5ClearMoveBtn').addEventListener('click', function () {
+          ['m5MvY', 'm5MvM', 'm5MvD'].forEach(function (id) { $(id).value = ''; });
+          $('m5MoveResult').className = 'alert-card hidden';
+        });
+
+        // 右側紀錄區事件（單筆刪除＋點擊帶回）
+        $('historyList').addEventListener('click', function (e) {
+          const delBtn = e.target.closest('.btn-del-item');
+          if (delBtn) {
+            e.stopPropagation();
+            const delIdx = parseInt(delBtn.getAttribute('data-del'), 10);
+            if (!isNaN(delIdx)) deleteHistoryItem(delIdx);
+            return;
+          }
+          const card = e.target.closest('.history-item');
+          if (card) {
+            const idx = parseInt(card.getAttribute('data-idx'), 10);
+            if (!isNaN(idx)) restoreHistory(idx);
+          }
+        });
+        $('btnExportCsv').addEventListener('click', exportCSV);
+        $('btnClearHistory').addEventListener('click', handleClearHistory);
+      });
+    })();
+  </script>
+</body>
+</html>
